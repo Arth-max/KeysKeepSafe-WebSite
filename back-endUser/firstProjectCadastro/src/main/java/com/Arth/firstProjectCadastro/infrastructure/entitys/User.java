@@ -29,7 +29,15 @@ public class User {
     @Column(name = "senha", nullable = false, length = 255)
     private String senha;
 
+    @Column(name = "codigoRecuperacao", length = 64)
     private String codigoRecuperacao;
     private LocalDateTime codExpiracao;
+
+    @Column(length = 64)
     private String urlImg;
+
+    @Column(nullable = false)
+    private Integer tokenVersion = 0;
+
+    private Integer tentativasCodigo = 0;
 }

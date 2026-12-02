@@ -1,7 +1,10 @@
 package com.Arth.firstProjectCadastro.infrastructure.security;
 
 import com.Arth.firstProjectCadastro.business.TokenService;
+import com.Arth.firstProjectCadastro.infrastructure.entitys.User;
 import com.Arth.firstProjectCadastro.infrastructure.repositorys.UsuarioRepository;
+import com.auth0.jwt.exceptions.JWTVerificationException;
+import com.auth0.jwt.interfaces.DecodedJWT;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -15,6 +18,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.Objects;
 
 @Component
 public class SecurityFilter extends OncePerRequestFilter {
@@ -35,22 +39,39 @@ public class SecurityFilter extends OncePerRequestFilter {
         }
 
         String token = recoverToken(request);
+        if (token == null) {
+            filterChain.doFilter(request, response);
+            return;
+        }
 
-        if (token != null) {
-            try {
-                String email = tokenService.vToken(token);
-                var user = repository.findByEmail(email).orElseThrow(() -> {
-                    log.warn("Erro na verificação do token: Usuário não encontrado");
-                    return new RuntimeException("Usuário não encontrado");
-                });
+        try {
+            DecodedJWT jwt = tokenService.verificarToken(token);
+            if (!"acesso".equals(jwt.getClaim("tipo").asString())) {
+                throw new JWTVerificationException("Token de verificação inválido");
+            }
 
-                var authentication = new UsernamePasswordAuthenticationToken(user, null, List.of());
-                SecurityContextHolder.getContext().setAuthentication(authentication);
-            } catch (RuntimeException e) {
-                log.error("Erro na verificação do token", e);
-                response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+            String email = jwt.getSubject();
+            Integer version = jwt.getClaim("version").asInt();
+
+            if (email == null || version == null) {
+                throw new JWTVerificationException("Claims de verificação ausente");
+            }
+
+            User usuario = repository.findByEmail(email).orElse(null);
+
+            if (usuario == null || !Objects.equals(usuario.getTokenVersion(), version)) {
+                SecurityContextHolder.clearContext();
+                response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Token inválido");
                 return;
             }
+
+            var authentication = new UsernamePasswordAuthenticationToken(usuario, null, List.of());
+            SecurityContextHolder.getContext().setAuthentication(authentication);
+        } catch (JWTVerificationException e) {
+            SecurityContextHolder.clearContext();
+            log.warn("Erro na verificação do token", e);
+            response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Token inválido ou expirado");
+            return;
         }
         filterChain.doFilter(request, response);
     }
@@ -58,6 +79,7 @@ public class SecurityFilter extends OncePerRequestFilter {
     private String recoverToken(HttpServletRequest request) {
         String authHeader = request.getHeader("Authorization");
         if (authHeader == null || !authHeader.startsWith("Bearer ")) { return null; }
-            return authHeader.substring(7);
+        String token = authHeader.substring(7).trim();
+        return token.isEmpty() ? null: token;
     }
 }

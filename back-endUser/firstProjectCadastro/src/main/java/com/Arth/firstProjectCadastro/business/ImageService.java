@@ -18,6 +18,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Iterator;
+import java.util.Locale;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
@@ -25,6 +26,7 @@ import java.util.regex.Pattern;
 public class ImageService {
     private static final long MAX_BYTES = 2 * 1024 * 1024;
     private static final int MAX_LADO = 4000;
+    private static final long MAX_PIXELS = 8_000_000L;
     private static final Pattern NOME_VALIDO = Pattern.compile("^[0-9a-f-]{36}\\.(png|jpg)$");
     private static final Logger log = LoggerFactory.getLogger(ImageService.class);
 
@@ -41,6 +43,10 @@ public class ImageService {
         }
 
         try (ImageInputStream in = ImageIO.createImageInputStream(file.getInputStream())) {
+            if (in == null) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Não foi possível ler o arquivo");
+            }
+
             Iterator<ImageReader> readers = ImageIO.getImageReaders(in);
             if (!readers.hasNext()) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Arquivo não é uma imagem");
@@ -48,11 +54,15 @@ public class ImageService {
             ImageReader reader = readers.next();
             try {
                 reader.setInput(in);
-                String formato = reader.getFormatName().toLowerCase();
+
+                int largura = reader.getWidth(0);
+                int altura = reader.getHeight(0);
+
+                String formato = reader.getFormatName().toLowerCase(Locale.ROOT);
                 if (!formato.equals("png") && !formato.equals("jpeg")) {
                     throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Use imagens PNG ou JPG");
                 }
-                if (reader.getWidth(0) > MAX_LADO || reader.getHeight(0) > MAX_LADO) {
+                if (largura > MAX_LADO || altura > MAX_LADO || (long) largura * altura > MAX_PIXELS) {
                     throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Imagem muito grande");
                 }
 
@@ -65,8 +75,9 @@ public class ImageService {
                 String ext = formato.equals("png") ? "png" : "jpg";
                 String nome = UUID.randomUUID() + "." + ext;
 
-                ImageIO.write(img, ext, pasta.resolve(nome).toFile());
-                if (!ImageIO.write(img, ext, pasta.resolve(nome).toFile())) {
+                boolean salvo = ImageIO.write(img, ext, pasta.resolve(nome).toFile());
+
+                if (!salvo) {
                     throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Formato não suportado");
                 }
                 return nome;

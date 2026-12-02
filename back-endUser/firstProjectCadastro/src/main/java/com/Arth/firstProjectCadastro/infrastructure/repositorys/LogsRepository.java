@@ -8,7 +8,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import java.util.List;
 
 public interface LogsRepository extends JpaRepository<Log, Long> {
-    List<Log> findByUsuarioIdOrderByHorarioDesc(Integer usuarioId);
+    List<Log> findByUsuario_IdOrderByHorarioDesc(Integer usuarioId);
 
     @Transactional
     void deleteByUsuario(User usuario);

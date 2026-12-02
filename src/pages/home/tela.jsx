@@ -23,6 +23,9 @@ async function loadBackground() {
 function Tela() {
     const Location = useLocation() //Estado local
     const navigate = useNavigate() //navegador
+    const MAX = 2 * 1024 * 1024 //Tamanho máximo do arquivo de imagem (2MB)
+    const tokenCofre = useRef({ token: null, expira: 0, timer: null}) //Inicialização do token do cofre
+    const acaoPendente = useRef(null) //Inicialização da ação pendente (para quando o usuário confirmar a senha)
 
     //Estados globais do usuário (nome, email, Imagem)
     const inicialUser = Location.state?.usuario || {}
@@ -33,6 +36,7 @@ function Tela() {
 
     //Estados da tela (cards, botões, inputs, senhas, etc)
     const [loading, setLoading] = useState(false)
+    const [uploading, setUploading] = useState(false)
     const [temaClaro, setTemaClaro] = useState(false)
     const [OpenPerfil, setOpenPerfil] = useState(false)
     const [OpenConfig, setOpenConfig] = useState(false)
@@ -54,7 +58,6 @@ function Tela() {
     const [useEspeciais, setUseEspeciais] = useState(false)
     const [useMaiusculas, setUseMaiusculas] = useState(false)
     const [useMinusculas, setUseMinusculas] = useState(false)
-    const MAX = 2 * 1024 * 1024
 
     //Funções relacionadas aos estados da tela\\
     //Função que atualizar o range do gerador de senhas
@@ -70,8 +73,36 @@ function Tela() {
         }
     }
 
+    //validação do token do cofre (para manter a confirmação da senha do usuário ativa por 5 minutos)
+    function cofreValido() {
+        return !!tokenCofre.current.token && Date.now() < tokenCofre.current.expira
+    }
+
+    //Headers do cofre
+    function cofreHeaders() {
+        return { headers: { 'X-Cofre-Token': tokenCofre.current.token } }
+    }
+
+    //função para fechar o cofre (limpar o token e expiração)
+    function fecharCofre() {
+        clearTimeout(tokenCofre.current.timer)
+        tokenCofre.current = { token: null, expira: 0, timer: null }
+        setPass([])
+        setSenhaVisivel(null)
+        setSenhasSalvas(false)
+    }
+
+    //Função de utilização do token com o cofre aberto 
+    //(se o token for válido, executa a ação, caso contrário, abre a tela de confirmação de senha)
+    function withCofre(acao) {
+        if (cofreValido()) return acao()
+        acaoPendente.current = acao
+        setTela(true)
+    }
+
     //Função para Deslogar o usuário
-    function voltar() {
+    function logout() {
+        fecharCofre()
         sessionStorage.removeItem('token')
         navigate('/login')
         setPass([])
@@ -120,6 +151,7 @@ function Tela() {
     }
     //Função para voltar da tela de confirmar senha para tela principal
     function voltarSGSenhas() {
+        acaoPendente.current = null
         clearInputs('Csenha')
         clearMsg('msgCS')
         setTela(false)
@@ -166,18 +198,23 @@ function Tela() {
     async function sendImage(e) {
         const input = e.target
         const file = e.target.files[0]
-        if (!file) return
+        if (!file || uploading) return
 
         if (!['image/png', 'image/jpeg'].includes(file.type)) {
-            return setMsg('msgImg', 'Use uma imagem PNG ou JPG', 'erro')
+            setMsg('msgImg', 'Use uma imagem PNG ou JPG', 'erro')
+            input.value = ''
+            return
         }
 
          if (file.size > MAX) {
-            return setMsg('msgImg', 'A imagem deve ter no máximo 2MB', 'erro')
+            setMsg('msgImg', 'A imagem deve ter no máximo 2MB', 'erro')
+            input.value = ''
+            return
         }
 
         const form = new FormData()
         form.append('file', file)
+        setUploading(true)
 
         try {
             await API.post('/usuario/imagem', form)
@@ -188,13 +225,14 @@ function Tela() {
             setMsg('msgImg', error.response?.status === 413 ? 'Imagem muito grande' : 'Não foi possível envia imagem', 'erro')
         } finally {
             input.value = ''
+            setUploading(false)
         }
     }
 
     //Função para remover a imagem de fundo(API)
     async function removeImg() {
         try {
-            await API.delete(`/usuario/image`)
+            await API.delete(`/usuario/imagem`)
             setBackgroundImg('')
             setMsg('msgImg', 'Imagem de fundo removida com sucesso', 'sucesso')
         } catch (error) {
@@ -263,49 +301,64 @@ function Tela() {
                 alert("Usuário deletado com sucesso!")
                 navigate('/')
             } catch (error) {
-                setMsg('msg', 'Erro ao deletar usuário, por favor tente novamente', 'erro')
+                setMsg('msgConfig', 'Erro ao deletar usuário, por favor tente novamente', 'erro')
             }
         }
     }
     
-    //Função para confirmar a senha do usuário e Mostra-las na tela de Senhas Salvas(API)
+    //Função para confirmar a senha do usuário(API)
     async function confirmSenha() {
-        setLoading(true)
-        const senha = inputConfirmSenha.current.value
+        if (loading) return
+        const senhaDigitada = inputConfirmSenha.current.value
 
-        if (senha === "") {
+        if (senhaDigitada === "") {
             setMsg('msgCS', 'Por favor digite a sua senha do site', 'erro')
-            setLoading(false)
             return
         }
 
+        setLoading(true)
         try {
-            await API.post(`/usuario/confirmar-senha`, {
-                senha: senha
-            })
-            setMsg('msgCS', 'Validado com sucesso', 'sucesso')
+            const { data } = await API.post(`/usuario/confirmar-senha`, { senha: senhaDigitada })
+            clearTimeout(tokenCofre.current.timer)
 
-            const SenhaResponse = await API.get(`/usuario/buscar-senhas`)
-            setPass(SenhaResponse.data)
-            
-            setTela(false)
-            setSenhasSalvas(true)
-            if (SenhaResponse.data.length === 0) {
-                setMsg('msgSS', 'Você não possui nenhuma senha salva', 'erro')
-                return
+            const ms = Math.max(0, data.expira * 1000 - 10_000)
+            tokenCofre.current = {
+                token: data.token, 
+                expira: Date.now() + ms,
+                timer: setTimeout(fecharCofre, ms)
             }
+
+            clearInputs('Csenha')
             clearMsg('msgCS')
+            setTela(false)
+
+            const pendente = acaoPendente.current
+            acaoPendente.current = null
+
+            if (pendente) await pendente()
+            else await abrirSenhasSalvas()
         } catch (error) {
-            if (error.response?.status == 401) {
-                setMsg('msgCS', 'Senha incorreta', 'erro')
-            } else if (error.response?.status == 429) {
-                setMsg('msgCS', 'Muitas tentativas feitas, tente novamente mais tarde', 'erro')
-            } else {
-                setMsg('msgCS', 'Não foi possível verificar sua senha. Tente novamente', 'erro')
-            }
+            if (error.response?.status == 400) setMsg('msgCS', 'Senha incorreta', 'erro')
+            else if (error.response?.status == 429) setMsg('msgCS', 'Muitas tentativas feitas, tente novamente mais tarde', 'erro')
+            else setMsg('msgCS', 'Não foi possível verificar sua senha. Tente novamente', 'erro')
         } finally {
             setLoading(false)
         }
+    }
+
+    //Função para retornar as senhas salvas do usuário(API)
+    async function abrirSenhasSalvas() {
+        try {
+            const response = await API.get(`/usuario/buscar-senhas`, cofreHeaders())
+            setPass(response.data)
+            setSenhasSalvas(true)
+        } catch(error) {
+            if (error.response?.status === 403) {
+                fecharCofre()
+                withCofre(abrirSenhasSalvas)
+                setMsg('msgCS', 'Sua sessão expirou, por favor confirme sua senha novamente', 'erro')
+            }
+        }   
     }
 
     //Função para gerar a senha(API)
@@ -330,71 +383,66 @@ function Tela() {
         }
     }
 
-    //Função para salvar a senha(API)
+    //Função para mandar salvar a senha
     async function salvarSenha() {
         if (loading) return
         const descricao = inputDescricao.current.value
 
-        if (descricao === "") {
-            setMsg('msgGS', 'Por favor digite uma descrição', 'erro')
-            return
-        }
-        if (senha === "") {
-            setMsg('msgGS', 'Por favor gere ou crie uma senha', 'erro')
-            return
-        }
+        if (descricao === "") { setMsg('msgGS', 'Por favor digite uma descrição', 'erro'); return }
+        if (senha === "") { setMsg('msgGS', 'Por favor gere ou crie uma senha', 'erro'); return }
 
+        withCofre(() => enviarSenha(descricao, senha))
+    }
+
+    //Função para enviar a senha criada/gerada(API)
+    async function enviarSenha(descricao, Vsenha) {
         setLoading(true)
         try {
-            await API.post(`/usuario/salvar-senha`, {
-                senha: senha,
-                descricao: descricao
-            })
+            await API.post(`/usuario/salvar-senha`, { senha: Vsenha, descricao }, cofreHeaders())
 
-            setUseMaiusculas(false)
-            setUseMinusculas(false)
-            setUseEspeciais(false)
-            setUseNumeros(false)
-            setSenha('')
-            setValor(8)
+            setUseMaiusculas(false); setUseMinusculas(false)
+            setUseEspeciais(false); setUseNumeros(false)
+            setSenha(''); setValor(8)
             clearInputs('Dsenha')
-            setMsg('msgGS', 'Senha salva com sucesso', 'sucesso')
-        } catch (error) {
-            setMsg('msgGS', 'Erro ao salvar senha, por favor tente novamente', 'erro')
+            setMsg('msgGS', 'Senha salva com sucesso!', 'sucesso')
+        } catch(error) {
+            if (error.response?.status === 403) {
+                fecharCofre()
+                withCofre(() => enviarSenha(descricao, Vsenha))
+            } else {
+                setMsg('msgGS', 'Erro ao salvar senha, por favor tente novamente', 'erro')
+            }
         } finally {
             setLoading(false)
         }
     }
 
-    //Função para deletar a senha criada/gerada(API)
+    //Função para mandar deletar a senha criada/gerada
     async function deletarSenha(id) {
         if (loading) return
-        const confirm = window.confirm("Deseja realmente deletar essa senha?")
+        if (!window.confirm("Deseja realmente deletar essa senha?")) return
+        await removerSenha(id)
+    } 
 
-        if (!confirm) { 
-            return 
-        }
-
+    //Função para remover a senha criada/gerada(API)
+    async function removerSenha(id) {
         setLoading(true)
         try {
-            await API.delete(`/usuario/deletar-senha?id=${encodeURIComponent(id)}`)
-
-            setPass(prev => prev.filter(item => item.id != id))
-            const restantes = pass.filter(item => item.id != id)
-
-            if (restantes.length === 0) {
-                setMsg('msgSS', 'Você não possui nenhuma senha salva', 'erro')
-            } else {
-                setMsg('msgSS', 'Senha deletada com sucesso', 'sucesso')
-            }
-
+            await API.delete(`/usuario/deletar-senha?id=${encodeURIComponent(id)}`, cofreHeaders())
+            setPass(prev => prev.filter(item => item.id !== id))
             setSenhaVisivel(null)
-        } catch (error) {
-            setMsg('msgSS', 'Erro ao deletar senha, por favor tente novamente', 'erro')
+            setMsg('msgSS', 'Senha deletada com sucesso!', 'sucesso')
+        } catch(error) {
+            if (error.response?.status === 403) {
+                fecharCofre()
+                withCofre(() => removerSenha(id))
+            } else {
+                setMsg('msgSS', 'Erro ao deletar senha, por favor tente novamente', 'erro')
+            }
         } finally {
             setLoading(false)
         }
-    } 
+    }
 
     //mantém os dados atualizados mesmo após sofrer efeitos por navegador
     useEffect(() => {
@@ -435,9 +483,8 @@ function Tela() {
         }
     }, [navigate])
 
-    useEffect(() => {
-        return () => { if (backgroundImg) URL.revokeObjectURL(backgroundImg) }
-    }, [backgroundImg])
+    useEffect(() => { return () => { if (backgroundImg) URL.revokeObjectURL(backgroundImg) }}, [backgroundImg])
+    useEffect(() => { () => clearTimeout(cofre.current.timer)}, [])
 
     return (
         <div id="main" className={temaClaro ? 'AppBlank' : 'App'} style={backgroundImg ? { backgroundImage: `url(${backgroundImg})` } : {}}>
@@ -457,13 +504,14 @@ function Tela() {
                 <button className="themeButton" onClick={changeColor}> <img src={Sol ? Sun : Moon} alt=""/> Mudar Tema </button>
                 <button className="logButton" onClick={() => navigate('/historico')}> <img src={Relogio} alt=""/> Suas Atividades </button>
                 <button className="deleteButton" onClick={deleteUsers}> <img src={Lixeira} alt=""/> Deletar Conta </button>
+                <p id="msgConfig"></p>
             </div>
 
             {/* Mudar imagem de fundo */}
             <div id="changeTheme" className="configurations" style={{ display: changeTheme ? 'flex' : 'none' }}>
-                <label htmlFor="imgUrl">Mudar Imagem de fundo</label>
-                <label htmlFor="File" className="btn-file">Escolher Arquivo</label>
-                <input id="File" type="file" accept="image/png, image/jpeg" onChange={sendImage} className="input-file"/>
+                <h2>Mudar Imagem de fundo</h2>
+                <label htmlFor="File" className="btn-file"> {uploading ? "Carregando..." : "Escolher arquivo"} </label>
+                <input id="File" type="file" accept="image/png, image/jpeg" onChange={sendImage} disabled={uploading} className="input-file"/>
                 {backgroundImg && <button id="DelImg" className="delImgButton" onClick={removeImg}> Remover Imagem </button>}
                 <p id="msgImg"></p>
             </div>
@@ -540,7 +588,7 @@ function Tela() {
                                 <label> <input type="checkbox" checked={useEspeciais} onChange={(e) => {setUseEspeciais(e.target.checked)}} value="simbolos" id="simbolos" />Simbolos </label>
                             </div>
                             <input id="Dsenha" type="text" name="senha" placeholder="Descrição da sua senha" ref={inputDescricao}></input>
-                            <input id="Gsenha" type="text" name="senha" autoComplete="current-password" placeholder="Sua senha gerada/criada aqui" value={senha} onChange={(e) => setSenha(e.target.value)}></input>
+                            <input id="Gsenha" type="text" name="senha" autoComplete="off" placeholder="Sua senha gerada/criada aqui" value={senha} onChange={(e) => setSenha(e.target.value)}></input>
                             <div className="botoes">
                                 <button className="imgButton" onClick={gerarSenha} disabled={loading}> {loading ? "Gerando..." : "Gerar Senha"} </button>
                                 <button className="saveButton" onClick={salvarSenha} disabled={loading}> {loading ? "Salvando..." : "Salvar Senha"} </button>
@@ -593,11 +641,12 @@ function Tela() {
                             </div>
                             <button onClick={voltarSS}> Voltar </button>
                             <p id="msgSS"></p>
+                            {pass.length === 0 && <p className="noPasswords">Nenhuma senha salva</p>}
                         </div>
                     </div>
                 )}
 
-                <button className="logout" onClick={voltar}> Sair </button>
+                <button className="logout" onClick={logout}> Sair </button>
             </main>
             <Footer />
         </div>

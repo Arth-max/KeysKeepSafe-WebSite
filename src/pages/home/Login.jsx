@@ -49,7 +49,7 @@ function Login() {
     clearMsg('msgEsqueciSenha')
     clearMsg('msgCadastro')
     OpenCloseInputs('EnvEmail', 'open')
-    OpenCloseInputs('pass', 'close')
+    OpenCloseDiv('pass', 'close')
   }
   //ativar tela cadastro
   function telaCadastro() {
@@ -106,19 +106,22 @@ function Login() {
       navigate('/tela', {
         state: {
           usuario: {
-            nome: response.data.name,
+            nome: response.data.nome,
             email: response.data.email,
             urlImg: response.data.urlImg
           }
         }
       })
     } catch (error) {
-      if (error.response?.status === 429) {
+      if (error.response?.status === 401) {
+        setMsg('msgLogin', 'Por favor revise se todos os campos estão corretos', 'erro')
+      }
+      else if (error.response?.status === 429) {
         const seg = error.response.headers['retry-after']
         setMsg('msgLogin', `Tente novamente em ${seg ?? 'alguns'} segundos`, 'erro')
-        return
-      } 
-      setMsg('msgLogin', 'Por favor revise se todos os campos estão corretos', 'erro')
+      } else {
+        setMsg('msgLogin', 'Sem conexão com o servidor. Tente novamente mais tarde', 'erro')
+      }
     } finally {
       setLoading(false)
     }
@@ -172,7 +175,7 @@ function Login() {
     }
     setLoading(true)
     try {
-        await API.post('/usuario/recuperar-senha?', null, {params: {email}})
+        await API.post('/usuario/recuperar-senha', null, {params: {email}})
         OpenCloseInputs('EnvEmail', 'close')
         OpenCloseInputs('email', 'close')
         OpenCloseInputs('codigo', 'open')
@@ -212,7 +215,7 @@ function Login() {
     }
     setLoading(true)
     try {
-      await API.put('/usuario/atualizarSenha', {
+      await API.put('/usuario/atualizar-senha', {
         email: email,
         codigo: cod,
         senha: Nsenha

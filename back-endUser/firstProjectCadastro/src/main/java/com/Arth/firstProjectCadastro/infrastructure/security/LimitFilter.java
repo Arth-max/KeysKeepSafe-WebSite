@@ -15,25 +15,17 @@ import java.util.concurrent.ConcurrentHashMap;
 public class LimitFilter extends OncePerRequestFilter {
     private static final Logger log = LoggerFactory.getLogger(LimitFilter.class);
     private record Rule (String nome, int max, long janelaMs) {}
-
-    public static class Window {
-        final long inicio;
-        final long duracao;
-        int contagem;
-        Window(long inicio, long duracao) {
-            this.inicio = inicio;
-            this.duracao = duracao;
-        }
-    }
+    private record Window(long inicio, long duracao, int contagem) {}
 
     private static final Rule geral = new Rule("geral", 100, 60_000);
 
     private static final Map<String, Rule> REGRAS = Map.of(
-            "POST /usuario/login",           new Rule("login", 5, 60_000),
-            "POST /usuario",                 new Rule("cadastro", 5, 3_600_000),
-            "POST /usuario/recuperar-senha", new Rule("recuperar", 3, 600_000),
-            "POST /usuario/imagem",          new Rule("imagem", 10, 600_000),
-            "PUT /usuario/atualizarSenha", new Rule("atualizar", 5, 600_000)
+            "POST /usuario/login",              new Rule("login", 5, 60_000),
+            "POST /usuario",                    new Rule("cadastro", 5, 3_600_000),
+            "POST /usuario/recuperar-senha",    new Rule("recuperar", 3, 600_000),
+            "POST /usuario/imagem",             new Rule("imagem", 10, 600_000),
+            "PUT /usuario/atualizar-senha",     new Rule("atualizar", 5, 600_000),
+            "POST /usuario/confirmar-senha",    new Rule("confirmar", 5, 300_000)
     );
 
     private final Map<String, Window> windows = new ConcurrentHashMap<>();
@@ -52,12 +44,13 @@ public class LimitFilter extends OncePerRequestFilter {
 
         Window j = windows.compute(chave, (k, atual) -> {
             if (atual == null || now - atual.inicio >= atual.duracao) {
-                Window nova = new Window(now, regra.janelaMs());
-                nova.contagem = 1;
-                return nova;
+                return new Window(now, regra.janelaMs(), 1);
             }
-            atual.contagem++;
-            return atual;
+            return new Window(
+                    atual.inicio(),
+                    atual.duracao(),
+                    atual.contagem() + 1
+            );
         });
 
         cleanExpiradas(now);

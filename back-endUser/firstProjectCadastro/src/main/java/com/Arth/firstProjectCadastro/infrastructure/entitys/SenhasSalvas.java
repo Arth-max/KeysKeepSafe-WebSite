@@ -22,7 +22,7 @@ public class SenhasSalvas {
     @Column(nullable = false)
     private String descricao;
 
-    @Column(nullable = false, length = 500)
+    @Column(nullable = false, length = 2048)
     private String senhaCrypto;
 
     private LocalDateTime dataCriacao;

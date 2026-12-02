@@ -27,6 +27,6 @@ public class LogService {
     }
 
     public List<Log> buscarLogs(Integer usuarioId) {
-        return logsRepository.findByUsuarioIdOrderByHorarioDesc(usuarioId);
+        return logsRepository.findByUsuario_IdOrderByHorarioDesc(usuarioId);
     }
 }

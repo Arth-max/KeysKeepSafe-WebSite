@@ -159,6 +159,12 @@
   color: white;
   margin: 0;
   font-size: 24px;
+  animation: softStart 2s ease;
+}
+
+@keyframes softStart {
+  from { opacity: 0; transform: translateX(-20px); }
+  to { opacity: 1; transform: translateX(0); }
 }
 
 .cards {
@@ -753,6 +759,8 @@ img {
   backdrop-filter: blur(3px);
 }
 
+.noPasswords { color: darkred; }
+
 @media(prefers-reduced-motion: no-preference) {
   .card {
     transition: transform 0.3s ease,
@@ -765,6 +773,9 @@ img {
 }
 @media(prefers-reduced-motion: reduce) {
   .cards {
+    animation: none;
+  }
+  .principal h1 {
     animation: none;
   }
 }

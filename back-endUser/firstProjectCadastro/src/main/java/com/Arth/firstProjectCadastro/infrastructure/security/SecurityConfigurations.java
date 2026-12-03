@@ -7,7 +7,6 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
-import org.springframework.web.filter.CorsFilter;
 
 @Configuration
 public class SecurityConfigurations {
@@ -37,12 +36,9 @@ public class SecurityConfigurations {
                         .requestMatchers(
                                 HttpMethod.PUT, "/usuario/atualizar-senha"
                         ).permitAll()
-                        .requestMatchers(
-                                HttpMethod.GET, "/usuario/logs"
-                        ).permitAll()
                         .anyRequest().authenticated())
                 .addFilterBefore(securityFilter, UsernamePasswordAuthenticationFilter.class)
-                .addFilterAfter(new LimitFilter(), CorsFilter.class)
+                .addFilterAfter(new LimitFilter(), SecurityFilter.class)
                 .build();
     }
 }

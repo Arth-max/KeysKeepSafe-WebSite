@@ -26,6 +26,7 @@ function Tela() {
     const MAX = 2 * 1024 * 1024 //Tamanho máximo do arquivo de imagem (2MB)
     const tokenCofre = useRef({ token: null, expira: 0, timer: null}) //Inicialização do token do cofre
     const acaoPendente = useRef(null) //Inicialização da ação pendente (para quando o usuário confirmar a senha)
+    const theme = Location.state?.tema || false //Inicialização do estado do tema (claro ou escuro)
 
     //Estados globais do usuário (nome, email, Imagem)
     const inicialUser = Location.state?.usuario || {}
@@ -36,8 +37,9 @@ function Tela() {
 
     //Estados da tela (cards, botões, inputs, senhas, etc)
     const [loading, setLoading] = useState(false)
+    const [gerarLoading, setGerarLoading] = useState(false)
     const [uploading, setUploading] = useState(false)
-    const [temaClaro, setTemaClaro] = useState(false)
+    const [temaClaro, setTemaClaro] = useState(theme)
     const [OpenPerfil, setOpenPerfil] = useState(false)
     const [OpenConfig, setOpenConfig] = useState(false)
     const [tela, setTela] = useState(false)
@@ -104,6 +106,7 @@ function Tela() {
     function logout() {
         fecharCofre()
         sessionStorage.removeItem('token')
+        sessionStorage.removeItem('tema')
         navigate('/login')
         setPass([])
         setSenhaVisivel(null)
@@ -112,6 +115,7 @@ function Tela() {
     function changeColor() {
         setTemaClaro(prev => !prev)
         setSol(prev => !prev)
+        sessionStorage.setItem('tema', !temaClaro)
     }
     //Abrir tela para mudar a imagem de fundo do site
     function mudarTema() {
@@ -363,7 +367,14 @@ function Tela() {
 
     //Função para gerar a senha(API)
     async function gerarSenha() {
-        setLoading(true)
+        if (gerarLoading) return
+
+        if (!useNumeros && !useEspeciais && !useMaiusculas && !useMinusculas) {
+            setMsg('msgGS', 'Selecione pelo menos uma opção para gerar a senha', 'erro')
+            return
+        }
+
+        setGerarLoading(true)
         try {
             const response = await API.post(`/usuario/gerar-senha`, {
                 tamanho: valor,
@@ -379,7 +390,7 @@ function Tela() {
         } catch (error) {
             setMsg('msgGS', 'Erro ao gerar senha, por favor tente novamente', 'erro')
         } finally {
-            setLoading(false)
+            setGerarLoading(false)
         }
     }
 
@@ -462,6 +473,12 @@ function Tela() {
                 setUsuario(response.data)
                 setNome(response.data.nome ?? '')
                 setEmail(response.data.email ?? '')
+                
+                if (sessionStorage.getItem('tema') !== null) {
+                    const tema = sessionStorage.getItem('tema') === 'true'
+                    setTemaClaro(tema)
+                    setSol(tema)
+                }
 
                 if (response.data.urlImg) {
                     const url = await loadBackground()
@@ -484,7 +501,7 @@ function Tela() {
     }, [navigate])
 
     useEffect(() => { return () => { if (backgroundImg) URL.revokeObjectURL(backgroundImg) }}, [backgroundImg])
-    useEffect(() => { () => clearTimeout(cofre.current.timer)}, [])
+    useEffect(() => () => clearTimeout(tokenCofre.current.timer), [])
 
     return (
         <div id="main" className={temaClaro ? 'AppBlank' : 'App'} style={backgroundImg ? { backgroundImage: `url(${backgroundImg})` } : {}}>

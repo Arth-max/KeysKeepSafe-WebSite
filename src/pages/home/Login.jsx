@@ -218,7 +218,7 @@ function Login() {
       await API.put('/usuario/atualizar-senha', {
         email: email,
         codigo: cod,
-        senha: Nsenha
+        novaSenha: Nsenha
       })
 
       Email.current.value = ''
@@ -230,9 +230,12 @@ function Login() {
       OpenCloseInputs('codigo', 'close')
       OpenCloseInputs('Nsenha', 'close')
       OpenCloseInputs('UpPass', 'close')
+      OpenCloseInputs('verSenha', 'close')
       setMsg('msgEsqueciSenha', 'Usuário atualizado com sucesso', 'sucesso')
     } catch (error) {
-      setMsg('msgEsqueciSenha', 'Não foi possível atualizar a senha, por favor tente novamente', 'erro')
+      if (error.response?.status === 400) setMsg('msgEsqueciSenha', 'Código inválido ou expirado, solicite um novo', 'erro')
+      else if (error.response?.status === 429) setMsg('msgEsqueciSenha', 'Muitas tentativas feitas, tente novamente mais tarde', 'erro')
+      else setMsg('msgEsqueciSenha', 'Não foi possível atualizar a sua senha, tente novamente', 'erro')
     } finally {
       setLoading(false)
     }
@@ -302,7 +305,7 @@ function Login() {
         {/* Div para criar nova senha */}
         <div id="pass" className='senhasBC'>
           <input id='Nsenha' autoComplete="new-password" className='beforeCodigo' type={VerSenha ? 'text' : 'password'} placeholder='Digite sua nova senha' ref={NinputSenha} />
-          <button type="button" className='divSenhas' onClick={mostrarSenha}><img className="LCEImg" src={VerSenha ? desverSenha : verSenha} alt="" /></button>
+          <button id='verSenha' type="button" className='divSenhas' onClick={mostrarSenha}><img className="LCEImg" src={VerSenha ? desverSenha : verSenha} alt="" /></button>
         </div>
 
         <button className='btn-forgotPass' id="UpPass" type="button" onClick={updatePassUsers} disabled={loading}>{loading ? 'Alterando...' : 'Alterar Senha'}</button>

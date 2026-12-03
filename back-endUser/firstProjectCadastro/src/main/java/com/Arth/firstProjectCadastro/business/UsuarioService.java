@@ -127,6 +127,10 @@ public class UsuarioService {
             return new ResponseStatusException(HttpStatus.BAD_REQUEST, "email não encontrado");
         });
 
+        if (usuario.getCodExpiracao() != null && usuario.getCodExpiracao().isAfter(LocalDateTime.now().plusMinutes(9))) {
+            return;
+        }
+
         int codigo = 100000 + random.nextInt(900000);
         String cod = String.valueOf(codigo);
         usuario.setCodigoRecuperacao(cod);
@@ -145,11 +149,10 @@ public class UsuarioService {
         });
 
         String codigoEsperado = usuarioEntity.getCodigoRecuperacao();
-        String codigoInformado = cod;
 
         if (usuarioEntity.getCodigoRecuperacao() == null || usuarioEntity.getCodExpiracao() == null) {
             log.warn("Erro ao atualizar a senha: Código inexistente");
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Código inexistente, por favor digite o código");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Código inexistente, por favor digite o código");
         }
 
         if (!LocalDateTime.now().isBefore(usuarioEntity.getCodExpiracao())) {
@@ -158,10 +161,10 @@ public class UsuarioService {
             repository.saveAndFlush(usuarioEntity);
 
             log.warn("Código expirado (usuarioId={})", usuarioEntity.getId());
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Código expirado");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Código expirado");
         }
 
-        if (!MessageDigest.isEqual(codigoEsperado.getBytes(StandardCharsets.UTF_8), codigoInformado.getBytes(StandardCharsets.UTF_8))) {
+        if (!MessageDigest.isEqual(codigoEsperado.getBytes(StandardCharsets.UTF_8), cod.getBytes(StandardCharsets.UTF_8))) {
             int t = usuarioEntity.getTentativasCodigo() + 1;
 
             if (t >= 5) {

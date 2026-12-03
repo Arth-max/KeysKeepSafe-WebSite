@@ -74,7 +74,7 @@ public class UsuarioController {
     }
 
     @PutMapping("/atualizar-senha")
-    public ResponseEntity<Void> atualizarSenha( @RequestBody @Valid AtualizarSenhaDTO novaSenha) {
+    public ResponseEntity<Void> atualizarSenha(@RequestBody @Valid AtualizarSenhaDTO novaSenha) {
         usuarioService.atualizarSenha(novaSenha.email(), novaSenha.codigo(), novaSenha.novaSenha());
         return ResponseEntity.ok().build();
     }
@@ -130,7 +130,7 @@ public class UsuarioController {
         tokenService.validarCofre(cofre, usuario);
         usuarioService.deletarSenha(usuario.getEmail(), id);
         return ResponseEntity.noContent().build();
-    }s
+    }
 
     @PutMapping
     public ResponseEntity<UsuarioResponseDTO> atualizarUsuario(Authentication authentication, @RequestBody @Valid AtualizarUsuarioDTO usuario) {

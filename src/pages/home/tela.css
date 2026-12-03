@@ -47,7 +47,7 @@
   width: 100%;
 
   color: #222;
-  background: rgba(255, 255, 255, 0.8);
+  background: linear-gradient(135deg, #c6ecd7 0%, #cfe2cf 40%, #8fbc8f 100%);
   background-size: cover;
   background-position: center;
   background-repeat: no-repeat;

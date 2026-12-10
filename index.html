@@ -8,6 +8,19 @@
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,100..900;1,100..900&display=swap" rel="stylesheet">
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>KeysKeepSafe</title>
+
+    <meta name="color-scheme" content="dark light"/>
+    <script>
+      (function() {
+        try {
+          var t = localStorage.getItem('theme');
+          if (t != 'light' && t != 'dark') {
+            t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'
+          }
+          document.documentElement.dataset.theme = t;
+        } catch (err) {}
+      }) ();
+    </script>
   </head>
   <body>
     <div id="root"></div>

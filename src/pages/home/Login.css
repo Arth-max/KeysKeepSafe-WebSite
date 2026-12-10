@@ -1,82 +1,30 @@
-* {
-  margin: 0;
-  padding: 0;
-  box-sizing: border-box;
-}
-
-.App {
+.App login-page {
   display: flex;
   align-items: center;
   flex-direction: column;
   padding-top: 10px;
   min-height: 100vh;
   width: 100%;
-  background: linear-gradient(135deg, #0a1f0a 0%, #0d2b1a 40%, #0a1a2e 100%);
+  background: var(--bg);
   position: relative;
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
 }
-.App::before {
+.App login-page::before {
     content: "";
     position: absolute;
     inset: 0;
 
-    background: rgba(0, 0, 0, 0.45);
+    background: var(--overlay-fundo);
 
     backdrop-filter: blur(3px);
 
     z-index: 0;
 }
-.App > * {
+.App login-page > * {
     position: relative;
     z-index: 1;
 }
-
-.beforeCodigo { display: none; }
-
-.senhas {
-   position: relative;
-   display: flex;
-   width: 100%;
-   height: 45px;
-   align-items: center;
-
-   &input {
-    width: 100%;
-    height: 100%;
-   }
-}
-
-.divSenhas {
-  position: absolute;
-  right: 8px;
-  border: none;
-  padding: 0;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: transparent;
-  width: 32px;
-  height: 32px;
-}
-
-.divSenhas img {
-  width: 22px;
-  height: 22px;
-}
-
-.senhasBC {
-   position: relative;
-   display: none;
-   width: 100%;
-   align-items: center;
-   height: 45px;
-}
-
-.senhasBC input {
-    width: 100%;
-    height: 100%;
-  }
 
 .botoes {
   display: flex;
@@ -116,10 +64,10 @@
   gap: 20px;
   padding: 40px 35px;
   border-radius: 15px;
-  background: rgba(20, 20, 20, 0.45);
+  background: var(--card);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(20px);
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  border: 1px solid var(--card-borda);
   box-shadow: 0 25px 60px rgba(0, 0, 0, 0.5),
               inset 0 1px 0 rgba(255, 255, 255, 0.1);
   width: 420px;
@@ -135,7 +83,7 @@
 }
 
 .login h2, .cadastro h2, .forgotPass h2 {
-  color: #fff;
+  color: var(--texto);
   font-size: 20px;
   font-weight: 600;
   margin-bottom: 5px;
@@ -178,7 +126,7 @@
 }
 
 p {
-  color: white;
+  color: var(--texto);
   text-align: center;
   font-size: 14px;
   font-weight: 500;
@@ -222,7 +170,6 @@ button:disabled {
 }
 
 .btn-forgotPass {
-  display: none;
   width: 70%;
   height: 42px;
   border-radius: 10px;
@@ -251,22 +198,22 @@ input {
     height: 48px;
     padding: 0 5px 0 15px;
     width: 100%;
-    background: rgba(105, 105, 105, 0.1);
-    color: white;
+    background: var(--campo);
+    color: var(--texto);
     font-size: 14px;
-    border: 1px solid rgba(255, 255, 255, 0.2);
-    border-bottom: 2px solid seagreen;
+    border: 1px solid var(--campo-borda);
+    border-bottom: 2px solid var(--acento);
     transition: all 0.3s ease;
     outline: none;
 }
 input:focus {
   background: rgba(0, 0, 0, 0.4);
-  border-color: seagreen;
+  border-color: var(--acento);
   box-shadow: 0 0 15px rgba(46, 139, 87, 0.3);
 }
 
 input::placeholder {
-  color: rgba(245, 255, 250, 0.6);
+  color: var(--texto-suave);
 }
 
 .row-options {

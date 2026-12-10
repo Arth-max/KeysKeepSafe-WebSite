@@ -2,8 +2,10 @@
 import axios from 'axios'
 
 const API = axios.create({
-    baseURL: 'http://localhost:8081'
+  baseURL: import.meta.env.VITE_API_URL ?? 'http://localhost:8081'
 })
+
+const ROTAS_AUTH = ['/usuario/login', '/usuario/recuperar-senha', '/usuario/atualizar-senha']
 
 //Intercepta o token enviado pelo backend no login
 API.interceptors.request.use(
@@ -20,20 +22,17 @@ API.interceptors.request.use(
     }
 )
 
-//verifica se o token expirou
+////verifica se o token expirou e valida rotas
 API.interceptors.response.use(
-    (response) => {
-        return response
-    },
-    (error) => {
-        if (error.response?.status === 401) {
-            sessionStorage.removeItem('token')
-            if (window.location.pathname !== '/login') {
-                window.location.assign('/login')
-            }
-        }
-        return Promise.reject(error)
+  r => r,
+  error => {
+    const publica = ROTAS_AUTH.some(p => error.config?.url?.includes(p))
+    if (error.response?.status === 401 && !publica) {
+      sessionStorage.removeItem('token')
+      if (window.location.pathname !== '/login') window.location.assign('/login')
     }
+    return Promise.reject(error)
+  }
 )
 
 //Função para buscar logs
@@ -54,8 +53,9 @@ export function OpenCloseInputs(id, tipo) {
 export function setMsg(id, mensagem, tipo) {
     const msg = document.getElementById(id)
     if (!msg) return
-
-    msg.style.color = tipo === 'sucesso' ? 'darkgreen' : 'darkred'
+    msg.classList.remove('msg-erro', 'msg-sucesso')
+    msg.classList.add(tipo === 'sucesso' ? 'msg-sucesso' : 'msg-erro')
+    msg.style.color = ''
     msg.textContent = mensagem
 }
 
@@ -66,14 +66,6 @@ export function validarSenha(senha) {
       && /[!@#$%^&*()\-_=+[{\]}|;:'"<>.,/?~]/.test(senha)
     )
   }
-
-//Abre e fecha divs
-export function OpenCloseDiv(id, tipo) {
-    const ID = document.getElementById(id)
-    if (!ID) return
-
-    ID.style.display = tipo === 'close' ? 'none' : 'flex'
-}
 
 //Limpa mensagens
 export function clearMsg(id) {

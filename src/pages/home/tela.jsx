@@ -6,13 +6,15 @@ import Edit from '../../assets/Edit.png'
 import Sun from '../../assets/Sol.png'
 import Moon from '../../assets/Lua.png'
 import Lixeira from '../../assets/Lixeira.png'
-import desverSenha from '../../assets/desverSenha.png'
-import verSenha from '../../assets/verSenha.png'
 import Logo from '../../assets/senha.png'
 import Relogio from '../../assets/relogio.png'
 import API, { setMsg, OpenCloseInputs, clearMsg, clearInputs } from '../../hooks/user.js'
+import useTheme from '../../hooks/useTheme.js'
 import { useState, useRef, useEffect } from 'react'
 import Footer from '../../components/Footer/Footer.jsx'
+import Msg from '../../components/Msg.jsx'
+import PasswordInput from '../../components/Password/Password.jsx'
+import Modal from '../../components/Modal/Modal.jsx'
 
 //Função para carregar a imagem de fundo 
 async function loadBackground() {
@@ -26,7 +28,7 @@ function Tela() {
     const MAX = 2 * 1024 * 1024 //Tamanho máximo do arquivo de imagem (2MB)
     const tokenCofre = useRef({ token: null, expira: 0, timer: null}) //Inicialização do token do cofre
     const acaoPendente = useRef(null) //Inicialização da ação pendente (para quando o usuário confirmar a senha)
-    const theme = Location.state?.tema || false //Inicialização do estado do tema (claro ou escuro)
+    const erroCS = (texto) => setMsgCS({texto, tipo: 'erro'}) //Constante para exibir mensagens ao usuário
 
     //Estados globais do usuário (nome, email, Imagem)
     const inicialUser = Location.state?.usuario || {}
@@ -34,23 +36,21 @@ function Tela() {
     const [nome, setNome] = useState(inicialUser.nome ?? '')
     const [email, setEmail] = useState(inicialUser.email ?? '')
     const [backgroundImg, setBackgroundImg] = useState('')
+    const { temaClaro, alternar } = useTheme()
 
     //Estados da tela (cards, botões, inputs, senhas, etc)
     const [loading, setLoading] = useState(false)
     const [gerarLoading, setGerarLoading] = useState(false)
     const [uploading, setUploading] = useState(false)
-    const [temaClaro, setTemaClaro] = useState(theme)
     const [OpenPerfil, setOpenPerfil] = useState(false)
     const [OpenConfig, setOpenConfig] = useState(false)
+    const [msgCS, setMsgCS] = useState(null)
     const [tela, setTela] = useState(false)
     const [gerador, setGerador] = useState(false)
     const [senhasSalvas, setSenhasSalvas] = useState(false)
-    const [changeTheme, setChangeTheme] = useState(false)
-    const [VerSenha, setVerSenha] = useState(false)
-    const [Sol, setSol] = useState(false)
+    const [backgroundConfig, setBackgroundConfig] = useState(false)
     const [senha, setSenha] = useState('')
     const [pass, setPass] = useState([])
-    const [senhaVisivel, setSenhaVisivel] = useState(null)
 
     //Estados dos inputs
     const inputConfirmSenha = useRef()
@@ -90,7 +90,6 @@ function Tela() {
         clearTimeout(tokenCofre.current.timer)
         tokenCofre.current = { token: null, expira: 0, timer: null }
         setPass([])
-        setSenhaVisivel(null)
         setSenhasSalvas(false)
     }
 
@@ -105,28 +104,21 @@ function Tela() {
     //Função para Deslogar o usuário
     function logout() {
         fecharCofre()
+        acaoPendente.current = null
         sessionStorage.removeItem('token')
-        sessionStorage.removeItem('tema')
+        setOpenPerfil(false)
+        setOpenConfig(false)
+        setBackgroundConfig(false)
+        setTela(false)
+        setGerador(false)
+        setSenhasSalvas(false)
         navigate('/login')
         setPass([])
-        setSenhaVisivel(null)
     }
-    //Função para mudar o tema principal do site
-    function changeColor() {
-        setTemaClaro(prev => !prev)
-        setSol(prev => !prev)
-        sessionStorage.setItem('tema', !temaClaro)
-    }
-    //Abrir tela para mudar a imagem de fundo do site
-    function mudarTema() {
-        setChangeTheme(prev => !prev)
-        setOpenConfig(false)
-        clearMsg('msgImg')
-    }
+    
     //Abrir tela para editar o perfil
     function infoPerfil() {
         setOpenPerfil(true)
-        setChangeTheme(false)
         setOpenConfig(false)
         setTela(false)
         setGerador(false)
@@ -134,6 +126,8 @@ function Tela() {
     //Fechar tela para editar o perfil
     function fecharInfo() {
         clearMsg('msg')
+        setNome(inicialUser.nome)
+        setEmail(inicialUser.email)
         setOpenPerfil(false)
     }
     //Abrir tela de configurações
@@ -142,8 +136,6 @@ function Tela() {
             setOpenConfig(false)
         } else {
             setOpenConfig(true)
-            fecharInfo()
-            setChangeTheme(false)
         }
     }
     //Abrir tela para confirmar senha do usuário
@@ -151,13 +143,13 @@ function Tela() {
         setTela(prev => !prev)
         setGerador(false)
         setOpenConfig(false)
-        setChangeTheme(false)
+        setMsgCS(null)
     }
     //Função para voltar da tela de confirmar senha para tela principal
     function voltarSGSenhas() {
         acaoPendente.current = null
         clearInputs('Csenha')
-        clearMsg('msgCS')
+        setMsgCS(null)
         setTela(false)
     }
     //Abrir tela do gerador de senha
@@ -165,7 +157,6 @@ function Tela() {
         setGerador(prev => !prev)
         setOpenConfig(false)
         setOpenPerfil(false)
-        setChangeTheme(false)
     }
     //Função para voltar do gerador de senhas para tela principal
     function voltarGS() {
@@ -179,22 +170,10 @@ function Tela() {
         clearMsg('msgGS')
         setGerador(false)
     }
-
-    //Função para mostrar ou esconder a senha
-    function mostrarSenha() {
-        setVerSenha(!VerSenha)
-    }
-    //Função para mostrar ou esconder as senhas exclusivamente da tela Senhas Salvas
-    function mostrarSenhas(id) {
-        setSenhaVisivel(senhaVisivel === id ? null : id)
-    }
     //Função para voltar da tela Senhas Salvas para tela principal
     function voltarSS() {
         setSenhasSalvas(false)
         setPass([])
-        setSenhaVisivel(null)
-        clearInputs('Csenha')
-        clearMsg('msgCS')
     }
 
     //Funções relacionadas a API\\
@@ -222,9 +201,14 @@ function Tela() {
 
         try {
             await API.post('/usuario/imagem', form)
-            setBackgroundImg(await loadBackground())
-            e.target.value = ''
-            setMsg('msgImg', 'Imagem adicionada com sucesso', 'sucesso')
+            setMsg('msgImg', 'Imagem enviada. Aguardando atualização', 'sucesso')
+
+            try {
+                setBackgroundImg(await loadBackground())
+                e.target.value = ''
+            } catch (erro) {
+                setMsg('msgImg', 'Imagem adicionada. Porém não foi possível visualiza-la no momento', 'erro')
+            }
         } catch (error) {
             setMsg('msgImg', error.response?.status === 413 ? 'Imagem muito grande' : 'Não foi possível envia imagem', 'erro')
         } finally {
@@ -246,29 +230,25 @@ function Tela() {
 
     //Função para editar o perfil do usuário(API)
     async function editarPerfil() {
+        const novoNome = nome
+        const novoEmail = email.trim().toLowerCase()
+
+        if (novoNome === usuario.nome && novoEmail === usuario.email) {
+            OpenCloseInputs('msg', 'open')
+            setMsg('msg', 'Nenhuma alteração foi feita no seu perfil', 'erro')
+            setLoading(false)
+            return
+        }
+        if (!novoNome || !novoEmail) {
+            OpenCloseInputs('msg', 'open')
+            setMsg('msg', 'Por favor preencha todos os campos', 'erro')
+            setLoading(false)
+            return
+        }
+
         setLoading(true)
         try {
-            const novoNome = nome
-            const novoEmail = email
-
-            if (novoNome === usuario.nome && novoEmail === usuario.email) {
-                OpenCloseInputs('msg', 'open')
-                setMsg('msg', 'Nenhuma alteração foi feita no seu perfil', 'erro')
-                setLoading(false)
-                return
-            }
-            if (novoNome === '' || novoEmail === '') {
-                OpenCloseInputs('msg', 'open')
-                setMsg('msg', 'Por favor preencha todos os campos', 'erro')
-                setLoading(false)
-                return
-            }
-
-            setLoading(true)
-            const response = await API.put(`/usuario`, {
-                email: novoEmail,
-                nome: novoNome
-            })
+            const response = await API.put(`/usuario`, {email: novoEmail, nome: novoNome}, cofreHeaders())
 
             if (response.data.token) {
                 sessionStorage.setItem('token', response.data.token)
@@ -282,8 +262,16 @@ function Tela() {
                 email: novoEmail
             })
         } catch (error) {
-            OpenCloseInputs('msg', 'open')
-            setMsg('msg', 'Erro ao atualizar perfil, por favor tente novamente', 'erro')
+            if (error.response?.status === 403) {
+                fecharCofre()
+                withCofre(editarPerfil)
+            } else if (error.response?.status === 409) {
+                OpenCloseInputs('msg', 'open')
+                setMsg('msg', 'Email já cadastrado, por favor se quiser atualizar use outro email', 'erro')
+            } else {
+                OpenCloseInputs('msg', 'open')
+                setMsg('msg', 'Erro ao atualizar perfil, por favor tente novamente', 'erro')
+            }
         } finally {
             setLoading(false)
         }
@@ -291,21 +279,22 @@ function Tela() {
 
     //Função para deletar o usuário(API)
     async function deleteUsers() {
-        const confirmDelete = window.confirm("Tem certeza que deseja deletar sua conta? Esta ação não pode ser desfeita.")
-
-        if (!confirmDelete) {
-            return
-        } else {
+        if (!window.confirm("Tem certeza que deseja deletar sua conta? Esta ação não pode ser desfeita.")) return
+        else {
             try {
-                await API.delete(`/usuario`)
+                await API.delete(`/usuario`, cofreHeaders())
 
                 sessionStorage.removeItem('token')
                 setPass([])
-                setSenhaVisivel(null)
                 alert("Usuário deletado com sucesso!")
                 navigate('/')
             } catch (error) {
-                setMsg('msgConfig', 'Erro ao deletar usuário, por favor tente novamente', 'erro')
+                if (error.response?.status === 403) {
+                    fecharCofre()
+                    withCofre(deleteUsers)
+                }
+                else if (error.response?.status === 429) setMsg('msgConfig', 'Muitas tentativas feitas, tente novamente mais tarde', 'erro')
+                else setMsg('msgConfig', 'Erro ao deletar usuário, por favor tente novamente', 'erro')
             }
         }
     }
@@ -333,7 +322,7 @@ function Tela() {
             }
 
             clearInputs('Csenha')
-            clearMsg('msgCS')
+            setMsgCS(null)
             setTela(false)
 
             const pendente = acaoPendente.current
@@ -342,9 +331,9 @@ function Tela() {
             if (pendente) await pendente()
             else await abrirSenhasSalvas()
         } catch (error) {
-            if (error.response?.status == 400) setMsg('msgCS', 'Senha incorreta', 'erro')
-            else if (error.response?.status == 429) setMsg('msgCS', 'Muitas tentativas feitas, tente novamente mais tarde', 'erro')
-            else setMsg('msgCS', 'Não foi possível verificar sua senha. Tente novamente', 'erro')
+            if (error.response?.status == 400) erroCS('Senha incorreta')
+            else if (error.response?.status == 429) erroCS('Muitas tentativas feitas, tente novamente mais tarde')
+            else erroCS('Não foi possível verificar sua senha. Tente novamente')
         } finally {
             setLoading(false)
         }
@@ -359,8 +348,11 @@ function Tela() {
         } catch(error) {
             if (error.response?.status === 403) {
                 fecharCofre()
+                erroCS('Sua confirmação expirou, tente novamente') 
                 withCofre(abrirSenhasSalvas)
-                setMsg('msgCS', 'Sua sessão expirou, por favor confirme sua senha novamente', 'erro')
+            } else {
+                setTela(true)
+                erroCS('Não foi possível carregar sua senhas')
             }
         }   
     }
@@ -400,6 +392,7 @@ function Tela() {
         const descricao = inputDescricao.current.value
 
         if (descricao === "") { setMsg('msgGS', 'Por favor digite uma descrição', 'erro'); return }
+        if (descricao.length > 100) { setMsg('msgGS', 'Descrição muito grande', 'erro'); return }
         if (senha === "") { setMsg('msgGS', 'Por favor gere ou crie uma senha', 'erro'); return }
 
         withCofre(() => enviarSenha(descricao, senha))
@@ -441,7 +434,6 @@ function Tela() {
         try {
             await API.delete(`/usuario/deletar-senha?id=${encodeURIComponent(id)}`, cofreHeaders())
             setPass(prev => prev.filter(item => item.id !== id))
-            setSenhaVisivel(null)
             setMsg('msgSS', 'Senha deletada com sucesso!', 'sucesso')
         } catch(error) {
             if (error.response?.status === 403) {
@@ -461,7 +453,7 @@ function Tela() {
 
         const token = sessionStorage.getItem('token')
         if (!token) {
-            navigate('/')
+            navigate('/login')
             return
         }
 
@@ -473,12 +465,6 @@ function Tela() {
                 setUsuario(response.data)
                 setNome(response.data.nome ?? '')
                 setEmail(response.data.email ?? '')
-                
-                if (sessionStorage.getItem('tema') !== null) {
-                    const tema = sessionStorage.getItem('tema') === 'true'
-                    setTemaClaro(tema)
-                    setSol(tema)
-                }
 
                 if (response.data.urlImg) {
                     const url = await loadBackground()
@@ -504,13 +490,15 @@ function Tela() {
     useEffect(() => () => clearTimeout(tokenCofre.current.timer), [])
 
     return (
-        <div id="main" className={temaClaro ? 'AppBlank' : 'App'} style={backgroundImg ? { backgroundImage: `url(${backgroundImg})` } : {}}>
+        <div id="main" className='App' style={backgroundImg ? { backgroundImage: `url(${backgroundImg})` } : {}}>
             {/* Cabeçalho */}
             <header className="cabecalho">
-                <img className="cImg" src={Logo} alt="" /> 
+                <img className="cImg" src={Logo} alt="KeysKeepSafe"/> 
                 <h1>KeysKeepSafe</h1>
                 <div className="botoes">
-                    <button className="editButton" onClick={mudarTema}><img src={Edit} alt="Mudar Tema"/></button>
+                    <button className="editButton" onClick={() => setBackgroundConfig(prev => !prev)} aria-label="Mudar Wallpaper do site">
+                        <img src={Edit} alt="Mudar Imagem de fundo"/>
+                    </button>
                     <button className="configButton" onClick={abrirConfig}><img src={Config} alt="Configurações"/></button>
                 </div>
             </header>
@@ -518,14 +506,16 @@ function Tela() {
             {/* Configurações */}
             <div id="Config" className="configurations" style={{ display: OpenConfig ? 'flex' : 'none' }}>
                 <h2> Configurações </h2>
-                <button className="themeButton" onClick={changeColor}> <img src={Sol ? Sun : Moon} alt=""/> Mudar Tema </button>
+                <button className="themeButton" onClick={alternar}> 
+                    <img src={temaClaro ? Sun : Moon} alt=""/> {temaClaro ? 'Tema escuro' : 'Tema claro'}
+                </button>
                 <button className="logButton" onClick={() => navigate('/historico')}> <img src={Relogio} alt=""/> Suas Atividades </button>
                 <button className="deleteButton" onClick={deleteUsers}> <img src={Lixeira} alt=""/> Deletar Conta </button>
                 <p id="msgConfig"></p>
             </div>
 
             {/* Mudar imagem de fundo */}
-            <div id="changeTheme" className="configurations" style={{ display: changeTheme ? 'flex' : 'none' }}>
+            <div id="backgroundConfig" className="configurations" style={{ display: backgroundConfig ? 'flex' : 'none' }}>
                 <h2>Mudar Imagem de fundo</h2>
                 <label htmlFor="File" className="btn-file"> {uploading ? "Carregando..." : "Escolher arquivo"} </label>
                 <input id="File" type="file" accept="image/png, image/jpeg" onChange={sendImage} disabled={uploading} className="input-file"/>
@@ -564,104 +554,91 @@ function Tela() {
             {/* ------------ */}
             {/* Informações do Usuário */}
             {OpenPerfil && (
-                <div className="overlay">
-                    <div id="informaçõesPerfil" className="informacoes" style={{ display: OpenPerfil ? 'flex' : 'none' }}>
-                        <h1>Suas informações</h1>
-                        <label htmlFor="nome">Nome</label>
-                        <input id="nome" type="text" value={nome} onChange={(e) => setNome(e.target.value)} />
-                        <label htmlFor="email">Email</label>
-                        <input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+                <Modal titulo="Suas informações" onClose={fecharInfo} className="informacoes">
+                    <h1>Suas informações</h1>
+                    <label htmlFor="nome">Nome</label>
+                    <input id="nome" type="text" value={nome} onChange={(e) => setNome(e.target.value)} />
+                    <label htmlFor="email">Email</label>
+                    <input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
 
-                        <div className="botoes">
-                            <button onClick={editarPerfil} disabled={loading}> {loading ? "Editando..." : "Editar"}</button>
-                            <button onClick={fecharInfo}> Fechar </button>
-                        </div>
-                        <p id="msg" className="beforeCodigo"></p>
-                        </div>
-                </div>
+                    <div className="botoes">
+                        <button onClick={editarPerfil} disabled={loading}> {loading ? "Editando..." : "Editar"}</button>
+                        <button onClick={fecharInfo}> Fechar </button>
+                    </div>
+                    <p id="msg"></p>
+                </Modal>
             )}
 
             {/* Tela Gerador de Senhas */}
             {gerador && (
-                <div className="overlay">
-                    <div className="geradorSenha" style={{display: gerador ? 'flex' : 'none'}}>
-                        <h1>Gerador de Senhas</h1>
-                        <div className="opcoesSenha">
-                            <label htmlFor="myRange"> Tamanho da Senha: </label>
-                            <div className="range">
-                                <input id="myRange" type="range" min="8" max="20" value={valor} onChange={handleRange}/>
-                                <label> <span>{valor}</span> </label>
-                            </div>
-
-                                <div className="divider"></div>
-                                <div className="divider"></div>
-
-                                <label> <input type="checkbox" checked={useMaiusculas} onChange={(e) => {setUseMaiusculas(e.target.checked)}} value="letrasM" id="Maiusculas" />Maiúsculas </label>
-                                    
-                                <label> <input type="checkbox" checked={useMinusculas} onChange={(e) => {setUseMinusculas(e.target.checked)}} value="letrasm" id="Minusculas" />Minúsculas</label>
-                                    
-                                <label> <input type="checkbox" checked={useNumeros} onChange={(e) => {setUseNumeros(e.target.checked)}} value="numeros" id="numeros" />Números </label>
-                                    
-                                <label> <input type="checkbox" checked={useEspeciais} onChange={(e) => {setUseEspeciais(e.target.checked)}} value="simbolos" id="simbolos" />Simbolos </label>
-                            </div>
-                            <input id="Dsenha" type="text" name="senha" placeholder="Descrição da sua senha" ref={inputDescricao}></input>
-                            <input id="Gsenha" type="text" name="senha" autoComplete="off" placeholder="Sua senha gerada/criada aqui" value={senha} onChange={(e) => setSenha(e.target.value)}></input>
-                            <div className="botoes">
-                                <button className="imgButton" onClick={gerarSenha} disabled={loading}> {loading ? "Gerando..." : "Gerar Senha"} </button>
-                                <button className="saveButton" onClick={salvarSenha} disabled={loading}> {loading ? "Salvando..." : "Salvar Senha"} </button>
-                                <button onClick={voltarGS}> Voltar </button>
-                            </div>
-                            <p id="msgGS"></p>
+                <Modal titulo="Gerador de Senhas" onClose={voltarGS} className="geradorSenha" fecharFora={false}>
+                    <h1>Gerador de Senhas</h1>
+                    <div className="opcoesSenha">
+                        <label htmlFor="myRange"> Tamanho da Senha: </label>
+                        <div className="range">
+                            <input id="myRange" type="range" min="8" max="20" value={valor} onChange={handleRange}/>
+                            <label> <span>{valor}</span> </label>
                         </div>
+
+                        <div className="divider"></div>
+                        <div className="divider"></div>
+
+                        <label> <input type="checkbox" checked={useMaiusculas} onChange={(e) => {setUseMaiusculas(e.target.checked)}} value="letrasM" id="Maiusculas" />Maiúsculas </label>
+                                    
+                        <label> <input type="checkbox" checked={useMinusculas} onChange={(e) => {setUseMinusculas(e.target.checked)}} value="letrasm" id="Minusculas" />Minúsculas</label>
+                                    
+                        <label> <input type="checkbox" checked={useNumeros} onChange={(e) => {setUseNumeros(e.target.checked)}} value="numeros" id="numeros" />Números </label>
+                                    
+                        <label> <input type="checkbox" checked={useEspeciais} onChange={(e) => {setUseEspeciais(e.target.checked)}} value="simbolos" id="simbolos" />Simbolos </label>
                     </div>
-                )}
-                    
-
-                {/* Tela para confirmar senha */}
-                {tela && (
-                    <form id="confirm" className="overlay" onSubmit={handleKeyPress(confirmSenha)}>
-                        <div className="confirmSenha" style={{display: tela ? 'flex' : 'none'}}>
-                            <p>Digite a sua senha do site (Etapa de segurança)</p>
-                            <div className='senhas'>
-                                <input id="Csenha" autoComplete="current-password" type={VerSenha ? 'text' : 'password'} name="senha" placeholder="Sua senha" ref={inputConfirmSenha}></input>
-                                <button type="button" className='divSenhas' onClick={mostrarSenha}><img className="LCEImg" src={VerSenha ? desverSenha : verSenha} alt="" /></button>
-                            </div>
-                            <div className="botoes">
-                                <button form="confirm" type="button" className="imgButton" onClick={confirmSenha} disabled={loading}> {loading ? "Verificando..." : "Confirmar Senha"} </button>
-                                <button form="confirm" type="button" onClick={voltarSGSenhas}> Voltar </button>
-                            </div>
-                                <p id="msgCS"></p>
+                        <input id="Dsenha" type="text" name="senha" autoComplete="off" placeholder="Descrição da sua senha" ref={inputDescricao} spellCheck={false}></input>
+                        <input id="Gsenha" type="text" name="senha" autoComplete="off" placeholder="Sua senha gerada/criada aqui" value={senha} onChange={(e) => setSenha(e.target.value)} spellCheck={false}></input>
+                        <div className="botoes">
+                            <button className="imgButton" onClick={gerarSenha} disabled={gerarLoading}> {gerarLoading ? "Gerando..." : "Gerar Senha"} </button>
+                            <button className="saveButton" onClick={salvarSenha} disabled={loading}> {loading ? "Salvando..." : "Salvar Senha"} </button>
+                            <button onClick={voltarGS}> Voltar </button>
                         </div>
+                        <p id="msgGS"></p>
+                </Modal>
+            )}
+
+            {/* Tela para confirmar senha */}
+            {tela && (
+                <Modal titulo="Confirmar senha" onClose={voltarSGSenhas} className="confirmSenha">
+                    <form className="form-coluna" onSubmit={handleKeyPress(confirmSenha)}>
+                        <p>Digite a sua senha do site (Etapa de segurança)</p>
+                        <PasswordInput id="Csenha" name="senha" placeholder="Sua senha" autoComplete="current-password" inputRef={inputConfirmSenha} />  
+                        <div className="botoes">
+                            <button type="submit" className="imgButton" disabled={loading}> {loading ? "Verificando..." : "Confirmar Senha"} </button>
+                            <button type="button" onClick={voltarSGSenhas}> Voltar </button>
+                        </div>
+                            <Msg msg={msgCS} />
                     </form>
-                )}
+                </Modal>
+            )}
 
-                {/* Tela Senhas Salvas */}
-                {senhasSalvas && (
-                    <div className="overlay">
-                        <div className="senhasSalvas" style={{display: senhasSalvas ? 'flex' : 'none'}}>
-                            <h1> Suas Senhas Salvas </h1>
-                            <div id="divSenhas">
-                                {pass.map((item) => (
-                                    <div className="senhaSalva" key={item.id}>
-                                        <div className="campoSenha">
-                                            <label>{item.descricao}</label>
-                                        <input type={senhaVisivel === item.id ? 'text' : 'password'} value={item.senha} readOnly />
-                                        <button type="button" onClick={() => mostrarSenhas(item.id)}>
-                                            <img className="LCEImg" src={senhaVisivel === item.id ? desverSenha : verSenha} alt=""/>
-                                        </button>
-                                        <button type="button" onClick={() => deletarSenha(item.id)} disabled={loading}>
-                                            <img className="LCEImg" src={Lixeira} alt="Deletar Senha"/>
-                                        </button>
-                                        </div>
-                                    </div>
-                                ))}
+            {/* Tela Senhas Salvas */}
+            {senhasSalvas && (
+                <Modal titulo="Suas Senhas Salvas" onClose={voltarSS} className="senhasSalvas">
+                    <h1> Suas Senhas Salvas </h1>
+                    <div id="divSenhas">
+                        {pass.map((item) => (
+                            <div className="senhaSalva" key={item.id}>
+                                <label htmlFor={`s-${item.id}`}>{item.descricao}</label>
+                                <div className="campoSenha">
+                                    <PasswordInput id={`s-${item.id}`} value={item.senha} readOnly autoHideMs={15000} />
+                                    <button type="button" onClick={() => deletarSenha(item.id)} disabled={loading} aria-label={`Deletar ${item.descricao}`}>
+                                        <img className="LCEImg" src={Lixeira} alt="Deletar Senha"/>
+                                    </button>
+                                </div>
                             </div>
-                            <button onClick={voltarSS}> Voltar </button>
-                            <p id="msgSS"></p>
-                            {pass.length === 0 && <p className="noPasswords">Nenhuma senha salva</p>}
-                        </div>
+                        ))}
                     </div>
-                )}
+                    <button onClick={voltarSS}> Voltar </button>
+                    <p id="msgSS"></p>
+                    {pass.length === 0 && <p className="noPasswords">Nenhuma senha salva</p>}
+                </Modal>
+            )}
 
                 <button className="logout" onClick={logout}> Sair </button>
             </main>

@@ -16,6 +16,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/usuario")
@@ -68,9 +69,9 @@ public class UsuarioController {
     }
 
     @PostMapping("/recuperar-senha")
-    public ResponseEntity<Void> recuperarSenhaEmail(@RequestParam String email) {
+    public ResponseEntity<Map<String, String>> recuperarSenhaEmail(@RequestParam String email) {
         usuarioService.recuperarSenhaEmail(email);
-        return ResponseEntity.ok().build();
+        return ResponseEntity.ok(Map.of("mensagem", "Se o e-mail estiver cadastrado, você receberá novas instruções"));
     }
 
     @PutMapping("/atualizar-senha")
@@ -109,8 +110,9 @@ public class UsuarioController {
     }
 
     @DeleteMapping
-    public ResponseEntity<Void> deletarUsuarioPorEmail(Authentication authentication) {
-        User usuario = (User) authentication.getPrincipal();
+    public ResponseEntity<Void> deletarUsuarioPorEmail(@AuthenticationPrincipal User usuario,
+                                                       @RequestHeader(value = "X-Cofre-Token", required = false) String cofre) {
+        tokenService.validarCofre(cofre, usuario);
         usuarioService.deletarUsuarioPorEmail(usuario.getEmail());
         imageService.apagar(usuario.getUrlImg());
         return ResponseEntity.noContent().build();
@@ -133,8 +135,10 @@ public class UsuarioController {
     }
 
     @PutMapping
-    public ResponseEntity<UsuarioResponseDTO> atualizarUsuario(Authentication authentication, @RequestBody @Valid AtualizarUsuarioDTO usuario) {
-        User usuarioLogado = (User) authentication.getPrincipal();
+    public ResponseEntity<UsuarioResponseDTO> atualizarUsuario(@AuthenticationPrincipal User usuarioLogado,
+                                                               @RequestHeader(value = "X-Cofre-Token", required = false) String cofre,
+                                                               @RequestBody @Valid AtualizarUsuarioDTO usuario) {
+        tokenService.validarCofre(cofre, usuarioLogado);
         usuarioService.atualizarUsuario(usuarioLogado.getEmail(), usuario);
 
         User usuarioAtualizado = usuarioService.buscarPorEmail(usuario.email() != null ? usuario.email() : usuarioLogado.getEmail());

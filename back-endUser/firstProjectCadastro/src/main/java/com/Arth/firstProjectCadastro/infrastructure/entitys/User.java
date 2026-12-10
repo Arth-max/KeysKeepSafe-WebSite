@@ -15,7 +15,6 @@ import java.time.LocalDateTime;
 @Setter
 
 public class User {
-
     @Id
     @GeneratedValue(strategy = GenerationType.AUTO)
     private Integer id;
@@ -37,7 +36,10 @@ public class User {
     private String urlImg;
 
     @Column(nullable = false)
+    @Builder.Default
     private Integer tokenVersion = 0;
 
+    @Column(nullable = false)
+    @Builder.Default
     private Integer tentativasCodigo = 0;
 }

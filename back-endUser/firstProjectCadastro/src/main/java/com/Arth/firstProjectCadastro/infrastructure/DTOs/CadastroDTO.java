@@ -8,7 +8,7 @@ public record CadastroDTO(
         @Size(min = 3, max = 100, message = "Nome muito longo ou muito curto")
         @NotBlank(message = "O nome não pode ser nulo")
         String nome,
-        @Size(max = 255, message = "E-mail muito longo")
+        @Size(max = 254, message = "E-mail muito longo")
         @Email
         @NotBlank
         String email,

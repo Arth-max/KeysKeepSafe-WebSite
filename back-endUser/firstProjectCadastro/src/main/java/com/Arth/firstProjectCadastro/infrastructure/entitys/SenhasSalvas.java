@@ -19,10 +19,10 @@ public class SenhasSalvas {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Integer id;
 
-    @Column(nullable = false)
+    @Column(nullable = false, length = 100)
     private String descricao;
 
-    @Column(nullable = false, length = 2048)
+    @Column(nullable = false, columnDefinition = "TEXT")
     private String senhaCrypto;
 
     private LocalDateTime dataCriacao;

@@ -5,7 +5,35 @@
   font-family: 'Montserrat', sans-serif;
 }
 
-body {
-  min-height: 100vh;
-  background-color: #0a1f0a;
+:root {
+  color-scheme: dark;
+  --bg: linear-gradient(135deg, #0a1f0a 0%, #0d2b1a 40%, #0a1a2e 100%);
+  --bg-solido: #0a1f0a;
+  --overlay-fundo: rgba(0, 0, 0, .45);
+  --texto: #fff;       --erro: #ff8a8a;   --sucesso: #6ee7a0;
+  --texto-suave: rgba(255, 255, 255, .75);
+  --card: rgba(20, 20, 20, .5);
+  --card-grad: linear-gradient(135deg, rgba(0, 100, 0, 0.5), #0d2b1a, rgba(46, 139, 87, 0.2));
+  --card-borda: rgba(255, 255, 255, .2);
+  --campo: rgba(105, 105, 105, .15); --campo-borda: rgba(255, 255, 255, .25);
+  --acento: #2e8b57;
+  --icone-filtro: invert(1);
+}
+[data-theme="light"] {
+  color-scheme: light;
+  --bg: linear-gradient(135deg, #c6ecd7 0%, #cfe2cf 40%, #8fbc8f 100%);
+  --bg-solido: #e3f5ea;
+  --overlay-fundo: rgba(255, 255, 255, .35);
+  --texto: #1b2a1f;    --erro: #9b1c1c;   --sucesso: #14532d;
+  --texto-suave: #35503f;
+  --card: rgba(255, 255, 255, .7); 
+  --card-grad: linear-gradient(135deg,  rgba(255, 255, 255,.85), rgba(207, 232, 216,.75));
+  --card-borda: rgba(20, 60, 35, .2);
+  --campo: rgba(255, 255, 255, .7); --campo-borda: rgba(20, 60, 35, .35);
+  --acento: #1f7a4a;
+  --icone-filtro: none;
+}
+
+.body {
+  background-color: var(--bg-solido); color: var(--texto);
 }

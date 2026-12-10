@@ -9,7 +9,12 @@ import lombok.Setter;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "LogAPI")
+@Table(name = "LogAPI",
+        indexes = {
+        @Index(
+                name = "idx_log_usuario_horario",
+                columnList = "usuario_id, horario"
+        )})
 @AllArgsConstructor
 @NoArgsConstructor
 @Getter
@@ -29,6 +34,6 @@ public class Log {
     @JoinColumn(name="usuario_id", nullable = false)
     private User usuario;
 
-    @Column
+    @Column(nullable = false)
     private LocalDateTime horario;
 }

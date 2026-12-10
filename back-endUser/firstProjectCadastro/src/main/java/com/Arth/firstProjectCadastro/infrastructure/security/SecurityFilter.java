@@ -50,6 +50,8 @@ public class SecurityFilter extends OncePerRequestFilter {
                 throw new JWTVerificationException("Token de verificação inválido");
             }
 
+            if (jwt.getSubject() == null) throw new JWTVerificationException("E-mail nulo");
+
             String email = jwt.getSubject();
             Integer version = jwt.getClaim("version").asInt();
 
@@ -69,7 +71,7 @@ public class SecurityFilter extends OncePerRequestFilter {
             SecurityContextHolder.getContext().setAuthentication(authentication);
         } catch (JWTVerificationException e) {
             SecurityContextHolder.clearContext();
-            log.warn("Erro na verificação do token", e);
+            log.warn("Token inválido ou expirado");
             response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Token inválido ou expirado");
             return;
         }

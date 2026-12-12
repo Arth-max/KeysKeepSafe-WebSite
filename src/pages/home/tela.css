@@ -28,6 +28,10 @@
 
     z-index: 0;
 }
+.App.com-fundo::before {
+  background: var(--overlay-foto);
+  backdrop-filter: none;
+}
 .App > * {
     position: relative;
     z-index: 1;
@@ -62,9 +66,11 @@
   margin-top: 20px;
   padding-bottom: 30px;
 } 
-.principal h1 {
-  color: var(--texto);
-  margin: 0;
+.com-fundo .principal > h1 {
+  background: var(--card);
+  border-radius: 12px;
+  padding: 6px 16px;
+  backdrop-filter: blur(8px);
   font-size: 24px;
   animation: softStart 2s ease;
 }
@@ -170,7 +176,7 @@
 .divider {
   width: 100%;
   height: 1px;
-  background: rgba(255, 255, 255, 0.1);
+  background: var(--divisor);
   margin: 5px 0;
 }
 
@@ -204,14 +210,14 @@
   grid-template-columns: repeat(2, 1fr);
   gap: 12px;
   border-radius: 12px;
-  background: rgba(0, 0, 0, 0.2);
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: var(--campo);
+  border: 1px solid var(--card-borda);
 }
 .opcoesSenha label {
   display: flex;
   align-items: center;
   gap: 8px;
-  color: white;
+  color: var(--texto);
   font-size: 14px;
   font-weight: 500;
   cursor: pointer;
@@ -247,7 +253,7 @@
 input[type=range]::-webkit-slider-runnable-track {
   width: 100%;
   height: 8px;
-  background: rgba(255, 255, 255, 0.2); 
+  background: var(--trilho); 
   border-radius: 4px;
 }
 
@@ -264,9 +270,9 @@ input[type=range]::-webkit-slider-runnable-track {
   height: 45px;
   padding: 0 15px;
   border-radius: 10px;
-  background: rgba(105, 105, 105, 0.1);
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  color: white;
+  background: var(--campo);
+  border: 1px solid var(--var-campo);
+  color: var(--texto);
 }
 
 #divSenhas {
@@ -284,7 +290,7 @@ input[type=range]::-webkit-slider-runnable-track {
 .senhaSalva label {
   font-size: 18px;
   font-weight: bold;
-  color: mintcream;
+  color: var(--texto);
 }
 
 .campoSenha {
@@ -353,7 +359,7 @@ input[type=range]::-webkit-slider-runnable-track {
     gap: 20px;
     width: 90%;
     background: var(--campo);
-    color: white;
+    color: var(--texto);
     font-size: 14px;
     border: 1px solid var(--campo-borda);
     border-top: 1px solid rgba(255, 255, 255, 0.2);
@@ -362,7 +368,7 @@ input[type=range]::-webkit-slider-runnable-track {
 }
 .informacoes input:focus {
   outline: none;
-  background: rgba(0, 0, 0, 0.4);
+  background: var(--foco);
   border-color: royalblue;
   box-shadow: 0 0 10px rgba(65, 105, 225, 0.3);
 }
@@ -382,7 +388,7 @@ input[type=range]::-webkit-slider-runnable-track {
 .informacoes button {
   width: 100%;
   background: rgba(65, 105, 225, 0.3);
-  color: white;
+  color: var(--texto);
   border: 1px solid rgba(255, 255, 255, 0.15);
 }
 .informacoes button:hover {
@@ -442,7 +448,7 @@ input[type=range]::-webkit-slider-runnable-track {
 }
 .configurations input:focus {
   outline: none;
-  background: rgba(0, 0, 0, 0.4);
+  background: var(--foco);
   border-color: royalblue;
   box-shadow: 0 0 10px rgba(65, 105, 225, 0.3);
 }
@@ -452,8 +458,8 @@ input[type=range]::-webkit-slider-runnable-track {
 .btn-file {
   display: inline-block;
   padding: 10px 20px;
-  background: rgba(0, 128, 0, 0.4);
-  color: #ffffff;
+  background: var(--btn-verde);
+  color: var(--btn-texto);
   border-radius: 8px;
   cursor: pointer;
   font-family: sans-serif;
@@ -474,8 +480,8 @@ input[type=range]::-webkit-slider-runnable-track {
 }
 .saveButton {
   width: 100%;
-  background: rgba(72, 61, 139, 0.3);
-  color: white;
+  background: var(--btn-roxo);
+  color: var(--btn-texto);
   border: 1px solid rgba(255, 255, 255, 0.15);
 }
 .saveButton:hover {
@@ -483,7 +489,7 @@ input[type=range]::-webkit-slider-runnable-track {
 }
 .imgButton {
   width: 100%;
-  background: rgba(0, 100, 0, 0.4);
+  background: var(--btn-verde);
   color: white;
   border: 1px solid rgba(46, 139, 87, 0.7);
 }
@@ -492,8 +498,8 @@ input[type=range]::-webkit-slider-runnable-track {
 }
 .delImgButton {
   width: 100%;
-  background: rgba(150, 30, 30, 0.2);
-  color: white;
+  background: var(--btn-vermelho);
+  color: var(--btn-texto);
   border: 1px solid rgba(150, 30, 30, 0.7);
 }
 .delImgButton:hover {
@@ -502,8 +508,8 @@ input[type=range]::-webkit-slider-runnable-track {
 .themeButton {
   width: 100%;
   align-items: center;
-  background: rgba(105, 105, 105, 0.3);
-  color: white;
+  background: var(--btn-theme);
+  color: var(--texto);
   border: 1px solid rgba(128, 128, 128, 0.7);
 }
 .themeButton:hover {
@@ -512,24 +518,30 @@ input[type=range]::-webkit-slider-runnable-track {
 .logButton {
   width: 100%;
   align-items: center;
-  background: rgba(0, 128, 128, 0.4);
-  color: white;
+  background: var(--btn-log);
+  color: var(--texto);
   border: 1px solid rgba(128, 128, 128, 0.7);
 }
 .logButton:hover {
   background: rgba(0, 139, 139, 0.6);
 }
+.logButton img {
+  filter: var(--icone-filtro);
+}
 
 .deleteButton {
   width: 100%;
   align-items: center;
-  background: rgba(150, 30, 30, 0.2);
-  color: rgba(255, 192, 203, 0.6);
+  background: var(--btn-deletar-conta);
+  color: var(--txt-deletar-conta);
   border: 1px solid rgba(150, 30, 30, 0.6);
 }
 .deleteButton:hover {
   background: rgba(150, 30, 30, 0.3);
-  color: white;
+  color: var(--txt-deletar-hover);
+}
+.deleteButton img {
+  filter: var(--icone-filtro);
 }
 
 .closeButton {
@@ -553,7 +565,7 @@ input[type=range]::-webkit-slider-runnable-track {
    cursor: pointer;
 }
 .configButton:hover, .editButton:hover {
-  background: rgba(255, 255, 255, 0.3);
+  background: var(--hover-suave);
   border-color: rgba(255, 255, 255, 0.3);
 }
 .configButton img, .editButton img {
@@ -561,6 +573,7 @@ input[type=range]::-webkit-slider-runnable-track {
   height: 25px;
   margin: 0;
   background: transparent;
+  filter: var(--icone-filtro);
 }
 .configButton:hover {
   transform: rotate(90deg) scale(1.02);

@@ -490,7 +490,8 @@ function Tela() {
     useEffect(() => () => clearTimeout(tokenCofre.current.timer), [])
 
     return (
-        <div id="main" className='App' style={backgroundImg ? { backgroundImage: `url(${backgroundImg})` } : {}}>
+        <div id="main" className={`App ${backgroundImg ? 'com-fundo' : ''}`} 
+             style={backgroundImg ? { backgroundImage: `url(${backgroundImg})` } : {}}>
             {/* Cabeçalho */}
             <header className="cabecalho">
                 <img className="cImg" src={Logo} alt="KeysKeepSafe"/> 
@@ -626,7 +627,7 @@ function Tela() {
                             <div className="senhaSalva" key={item.id}>
                                 <label htmlFor={`s-${item.id}`}>{item.descricao}</label>
                                 <div className="campoSenha">
-                                    <PasswordInput id={`s-${item.id}`} value={item.senha} readOnly autoHideMs={15000} />
+                                    <PasswordInput id={`s-${item.id}`} value={item.senha} readOnly copiavel autoHideMs={15000} />
                                     <button type="button" onClick={() => deletarSenha(item.id)} disabled={loading} aria-label={`Deletar ${item.descricao}`}>
                                         <img className="LCEImg" src={Lixeira} alt="Deletar Senha"/>
                                     </button>

@@ -6,10 +6,12 @@ const KEY = 'theme'
 const claroNoSistema = () => window.matchMedia('(prefers-color-scheme: light)')
 
 function inicial() {
-    const salvo = localStorage.getItem(KEY)
-    if (salvo === 'light' || salvo === 'dark') return salvo
-
-    return claroNoSistema().matches ? 'light' : 'dark'
+    try {
+        const salvo = localStorage.getItem(KEY)
+        if (salvo === 'light' || salvo === 'dark') return salvo
+    } catch {
+        return claroNoSistema().matches ? 'light' : 'dark'
+    }
 }
 
 //Função principal

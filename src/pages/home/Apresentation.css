@@ -6,8 +6,9 @@
 
 .apresentation {
     min-height: 100dvh;
-    background: linear-gradient(135deg, #0a1f0a 0%, #0d2b1a 40%, #0a1a2e 100%);
-    animation: appear 0.4s ease-in-out; color: #F4F4F5;
+    background: var(--bg);
+    animation: appear 0.4s ease-in-out; 
+    color: var(--texto);
 }
 
 @keyframes appear {
@@ -32,7 +33,7 @@
 .ap-btn {
     padding: 10px 20px; border-radius: 12px; 
     font-size: 15px; font-weight: 600;
-    cursor: pointer; border: 1px solid #353541; 
+    cursor: pointer; border: 1px solid var(--card-borda); 
     transition: background .2s, transform .2s;
 }
 
@@ -48,12 +49,12 @@ button:hover {
     margin-top: 15px;
 }
 
-.sec { background: transparent; color: #D4D4D8; }
+.sec { background: transparent; color: var(--texto); }
 .sec:hover {  background: #ffffff14; transform: translateY(-4px); }
 .pri { 
-    background: #2E8B57; 
+    background: var(--btn-verde); 
     border-color: #2E8B57; 
-    color: #000000; 
+    color: var(--texto); 
     align-self: center;
 }
 .pri:hover { background: #25754A; transform: translateY(-4px); }
@@ -72,7 +73,7 @@ button:hover {
 }
 
 .apresentation-hero h1 { font-size: clamp(30px, 6vw, 48px); line-height: 1.15; margin: 0 0 16px; }
-.apresentation-hero p { font-size: 18px; color: #A1A1AA; margin: 0 0 28px; }
+.apresentation-hero p { font-size: 18px; color: var(--texto-suave); margin: 0 0 28px; }
 
 .apresentation-recursos, .apresentation-passos { 
     max-width: 1000px; 
@@ -92,7 +93,7 @@ button:hover {
 }
 
 .ap-titulo {
-    background: #1C1C22; border: 1px solid #353541; 
+    background: var(--card-grad); border: 1px solid var(--card-borda); 
     border-radius: 16px; padding: 24px; transition: all 0.3s ease;
 }
 .ap-titulo:hover {
@@ -100,7 +101,7 @@ button:hover {
     transform: translateY(-4px);
 }
 .ap-titulo h3 { margin: 12px 0 8px; font-size: 18px; }
-.ap-titulo p { margin: 0; color: #A1A1AA; line-height: 1.5; font-size: 14px; }
+.ap-titulo p { margin: 0; color: var(--texto-suave); line-height: 1.5; font-size: 14px; }
 .ap-icone { font-size: 28px; }
 
 .ap-passos {
@@ -110,7 +111,7 @@ button:hover {
 }
 .ap-passos li { 
     display: flex; align-items: center; 
-    gap: 14px; color: #D4D4D8; 
+    gap: 14px; color: var(--texto-suave); 
 }
 
 .ap-num {

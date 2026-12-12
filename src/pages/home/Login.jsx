@@ -299,6 +299,7 @@ function Login() {
 
           <button type="submit" className='btn-forgotPass' disabled={loading}>
             {etapa === 1 ? (loading ? 'enviando...' : 'Enviar Email') : (loading ? 'Atualizando...' : 'Atualizar Senha')}</button>
+          <button type="button" onClick={telaLogin}>Voltar</button>
           <p id="msgEsqueciSenha"></p>
         </form>
       <Footer />

@@ -17,6 +17,7 @@ import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.Iterator;
 import java.util.Locale;
 import java.util.UUID;
@@ -59,8 +60,12 @@ public class ImageService {
                 int altura = reader.getHeight(0);
 
                 String formato = reader.getFormatName().toLowerCase(Locale.ROOT);
+
                 if (!formato.equals("png") && !formato.equals("jpeg")) {
                     throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Use imagens PNG ou JPG");
+                }
+                if (largura <= 0 || altura <= 0) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Dimensões de imagem inválidas");
                 }
                 if (largura > MAX_LADO || altura > MAX_LADO || (long) largura * altura > MAX_PIXELS) {
                     throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Imagem muito grande");
@@ -75,12 +80,22 @@ public class ImageService {
                 String ext = formato.equals("png") ? "png" : "jpg";
                 String nome = UUID.randomUUID() + "." + ext;
 
-                boolean salvo = ImageIO.write(img, ext, pasta.resolve(nome).toFile());
+                Path temporario = Files.createTempFile(pasta, "upload-", ".tmp");
 
-                if (!salvo) {
-                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Formato não suportado");
+                try {
+                    boolean salvo = ImageIO.write(img, ext, temporario.toFile());
+
+                    if (!salvo) {
+                        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Formato não suportado");
+                    }
+
+                    Path destino = pasta.resolve(nome);
+                    Files.move(temporario, destino, StandardCopyOption.ATOMIC_MOVE);
+
+                    return nome;
+                } finally {
+                    Files.deleteIfExists(temporario);
                 }
-                return nome;
             } finally {
                 reader.dispose();
             }
@@ -92,7 +107,7 @@ public class ImageService {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         }
         Path arquivo = pasta.resolve(nome).normalize();
-        if (!arquivo.startsWith(pasta) || !Files.exists(arquivo)) {
+        if (!arquivo.startsWith(pasta) || !Files.isRegularFile(arquivo) || !Files.isReadable(arquivo)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         }
         return new FileSystemResource(arquivo);
@@ -103,7 +118,7 @@ public class ImageService {
         try {
             Files.deleteIfExists(pasta.resolve(nome).normalize());
         } catch(IOException e) {
-            log.warn("Erro ao deletar a imagem");
+            log.warn("Não foi possível deletar a imagem do armazenamento", e);
         }
     }
 }

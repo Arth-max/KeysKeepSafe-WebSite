@@ -5,15 +5,15 @@ import desverSenha from '../../assets/desverSenha.png'
 import copiar from '../../assets/copiar-e-colar.png'
 import './Password.css'
 
-export default function PasswordInput({ inputRef, autoHideMs, copiavel = false,  className='', ...props }) {
-  const [verSenha, setVerSenha] = useState(false)
+export default function PasswordInput({ inputRef, autoHideMs, copiavel = false, iniciarVisivel = false, className='', ...props }) {
+  const [verSenha, setVerSenha] = useState(iniciarVisivel)
   const [copiado, setCopiado] = useState(false)
   const innerRef = useRef(null)
   const timerCopia = useRef(null)
 
   const setRefs = useCallback((e) => {
     innerRef.current = e
-    if (typeof inputRef === 'function') inputRef(a)
+    if (typeof inputRef === 'function') inputRef(e)
     else if (inputRef) inputRef.current = e
   }, [inputRef])
 
@@ -46,7 +46,7 @@ export default function PasswordInput({ inputRef, autoHideMs, copiavel = false, 
 
       {copiavel && (
         <button type="button" className="divSenhas copiar" onClick={copiarSenha}
-                aria-label="Copiar senha" title="Copia senha"> 
+                aria-label="Copiar senha" title="Copiar senha"> 
           <img className="LCEImg" src={copiar} alt=""/>
         </button>
       )}

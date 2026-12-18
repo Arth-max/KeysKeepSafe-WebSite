@@ -94,6 +94,7 @@ public class UsuarioService {
         loginAttempt.succed(id);
         log.info("Login realizado (usuarioId={})", usuario.getId());
         logService.register(usuario, "LOGIN", "Login bem-sucedido");
+        usuario.setTentativasCodigo(0);
         return usuario;
     }
 
@@ -133,7 +134,7 @@ public class UsuarioService {
 
         if (usuario == null) return;
 
-        if (usuario.getCodExpiracao() != null && usuario.getCodExpiracao().isAfter(LocalDateTime.now().plusMinutes(9))) {
+        if (usuario.getCodExpiracao() != null && usuario.getCodExpiracao().isAfter(LocalDateTime.now())) {
             return;
         }
 
@@ -143,7 +144,7 @@ public class UsuarioService {
         usuario.setCodExpiracao(LocalDateTime.now().plusMinutes(10));
         usuario.setTentativasCodigo(0);
         repository.saveAndFlush(usuario);
-        EmailService.enviarEmail(email, "Recuperação de senha", "Seu código é: " + usuario.getCodigoRecuperacao() + "\nDigite este código no site para continuar operação");
+        EmailService.enviarEmail(usuario.getEmail(), "Recuperação de senha", "Seu código é: " + usuario.getCodigoRecuperacao() + "\nDigite este código no site para continuar operação");
         log.info("Email enviado (usuarioId={})", usuario.getId());
     }
 
@@ -333,6 +334,10 @@ public class UsuarioService {
         if (novoEmail != null && !novoEmail.isBlank() && !novoEmail.equals(usuarioEntity.getEmail())) {
             if (repository.existsByEmail(novoEmail)) throw new ResponseStatusException(HttpStatus.CONFLICT, "E-mail já existente");
             usuarioEntity.setEmail(novoEmail);
+        }
+
+        if (usuarioUpdate.nome() == null && usuarioUpdate.email() == null && usuarioUpdate.senha() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Informe pelo menos um campo para atualização");
         }
 
         if (usuarioUpdate.nome() != null && !usuarioUpdate.nome().isBlank()) { usuarioEntity.setNome(usuarioUpdate.nome()); }

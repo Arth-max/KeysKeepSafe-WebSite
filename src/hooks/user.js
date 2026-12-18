@@ -26,7 +26,8 @@ API.interceptors.request.use(
 API.interceptors.response.use(
   r => r,
   error => {
-    const publica = ROTAS_AUTH.some(p => error.config?.url?.includes(p))
+    const caminho = (error.config?.url ?? '').split()[0]
+    const publica = ROTAS_AUTH.some(rota => caminho.endsWith(rota))
     if (error.response?.status === 401 && !publica) {
       sessionStorage.removeItem('token')
       if (window.location.pathname !== '/login') window.location.assign('/login')

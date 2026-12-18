@@ -37,7 +37,7 @@
     transition: background .2s, transform .2s;
 }
 
-button:hover {
+.apresentation button:hover {
     transform: translateY(-4px);
     opacity: 0.8;
 }

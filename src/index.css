@@ -10,7 +10,7 @@
   --bg: linear-gradient(135deg, #0a1f0a 0%, #0d2b1a 40%, #0a1a2e 100%);
   --bg-solido: #0a1f0a;
   --overlay-fundo: rgba(0, 0, 0, .45);    --overlay-foto: rgba(0, 0, 0, 0.3);
-  --texto: #fff;       --erro: #ff8a8a;   --sucesso: #6ee7a0;
+  --texto: #fff;       --erro: #ff8a8a;   --sucesso: #6ee7a0; 
   --texto-suave: rgba(255, 255, 255, .75);  --titulo: rgba(64, 224, 208, 0.8);
   --card: rgba(20, 20, 20, .5);
   --card-grad: linear-gradient(135deg, rgba(0, 100, 0, 0.5), #0d2b1a, rgba(46, 139, 87, 0.2));
@@ -26,7 +26,7 @@
   --foco: rgba(0, 0, 0, .4);                --hover-suave: rgba(255, 255, 255, .3);
   --btn-verde: rgba(0, 100, 0, .4);         --btn-roxo: rgba(72, 61, 139, .3);
   --btn-vermelho: rgba(150, 30, 30, .2); --btn-texto: #fff;
-  --footer: #fff;
+  --footer: #fff;  --logout: rgba(150, 30, 30, .6);
 }
 :root[data-theme="light"] {
   color-scheme: light;
@@ -49,6 +49,7 @@
   --foco: rgba(255, 255, 255, .95);      --hover-suave: rgba(20, 60, 35,.12);
   --btn-verde: rgba(31, 122, 74, .92);   --btn-roxo: rgba(72, 61, 139, .88);
   --btn-vermelho: rgba(155, 28, 28, .88); --btn-texto: #fff;
+  --logout: rgba(155, 28, 28, .88);
   --footer: #fff;
 }
 

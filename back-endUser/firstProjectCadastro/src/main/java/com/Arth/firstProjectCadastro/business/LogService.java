@@ -5,7 +5,7 @@ import com.Arth.firstProjectCadastro.infrastructure.entitys.User;
 import com.Arth.firstProjectCadastro.infrastructure.repositorys.LogsRepository;
 import org.springframework.stereotype.Service;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.List;
 
 @Service
@@ -21,7 +21,7 @@ public class LogService {
         log.setUsuario(user);
         log.setAcao(acao);
         log.setDescricao(descricao);
-        log.setHorario(LocalDateTime.now());
+        log.setHorario(Instant.now());
 
         logsRepository.save(log);
     }

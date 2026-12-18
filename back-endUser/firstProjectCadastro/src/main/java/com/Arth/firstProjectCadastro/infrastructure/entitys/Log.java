@@ -6,7 +6,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 
 @Entity
 @Table(name = "LogAPI",
@@ -35,5 +35,5 @@ public class Log {
     private User usuario;
 
     @Column(nullable = false)
-    private LocalDateTime horario;
+    private Instant horario;
 }

@@ -4,9 +4,10 @@ import com.Arth.firstProjectCadastro.infrastructure.entitys.SenhasSalvas;
 import com.Arth.firstProjectCadastro.infrastructure.entitys.User;
 import com.Arth.firstProjectCadastro.infrastructure.repositorys.SenhasRepository;
 import com.Arth.firstProjectCadastro.infrastructure.repositorys.UsuarioRepository;
-
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 
 import javax.crypto.Cipher;
 import javax.crypto.SecretKey;
@@ -81,10 +82,10 @@ public class SenhasService {
 
     public void deletarSenha(String email, int id) {
         User usuario = repository.findByEmail(email).orElseThrow(
-                () -> new RuntimeException("Usuario não encontrado")
+                () -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Usuario não encontrado")
         );
         SenhasSalvas senhaD = senhasRepository.findByIdAndUsuario(id, usuario).orElseThrow(
-                () -> new RuntimeException("Password not found")
+                () -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Password not found")
         );
         senhasRepository.delete(senhaD);
     }

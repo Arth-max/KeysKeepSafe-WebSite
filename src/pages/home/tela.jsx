@@ -80,6 +80,11 @@ function Tela() {
         return !!tokenCofre.current.token && Date.now() < tokenCofre.current.expira
     }
 
+    function invalidarCofre() {
+        clearTimeout(tokenCofre.current.timer)
+        tokenCofre.current = { token: null, expira: 0, timer: null}
+    }
+
     //Headers do cofre
     function cofreHeaders() {
         return { headers: { 'X-Cofre-Token': tokenCofre.current.token } }
@@ -87,8 +92,7 @@ function Tela() {
 
     //função para fechar o cofre (limpar o token e expiração)
     function fecharCofre() {
-        clearTimeout(tokenCofre.current.timer)
-        tokenCofre.current = { token: null, expira: 0, timer: null }
+        invalidarCofre()
         setPass([])
         setSenhasSalvas(false)
     }
@@ -126,8 +130,8 @@ function Tela() {
     //Fechar tela para editar o perfil
     function fecharInfo() {
         clearMsg('msg')
-        setNome(inicialUser.nome)
-        setEmail(inicialUser.email)
+        setNome(inicialUser.nome ?? '')
+        setEmail(inicialUser.email ?? '')
         setOpenPerfil(false)
     }
     //Abrir tela de configurações
@@ -172,6 +176,7 @@ function Tela() {
     }
     //Função para voltar da tela Senhas Salvas para tela principal
     function voltarSS() {
+        fecharCofre()
         setSenhasSalvas(false)
         setPass([])
     }
@@ -219,6 +224,7 @@ function Tela() {
 
     //Função para remover a imagem de fundo(API)
     async function removeImg() {
+        if (uploading) return
         try {
             await API.delete(`/usuario/imagem`)
             setBackgroundImg('')
@@ -314,7 +320,7 @@ function Tela() {
             const { data } = await API.post(`/usuario/confirmar-senha`, { senha: senhaDigitada })
             clearTimeout(tokenCofre.current.timer)
 
-            const ms = Math.max(0, data.expira * 1000 - 10_000)
+            const ms = Math.max(0, data.expiracao * 1000 - 10_000)
             tokenCofre.current = {
                 token: data.token, 
                 expira: Date.now() + ms,
@@ -437,7 +443,7 @@ function Tela() {
             setMsg('msgSS', 'Senha deletada com sucesso!', 'sucesso')
         } catch(error) {
             if (error.response?.status === 403) {
-                fecharCofre()
+                invalidarCofre()
                 withCofre(() => removerSenha(id))
             } else {
                 setMsg('msgSS', 'Erro ao deletar senha, por favor tente novamente', 'erro')
@@ -593,7 +599,8 @@ function Tela() {
                         <label> <input type="checkbox" checked={useEspeciais} onChange={(e) => {setUseEspeciais(e.target.checked)}} value="simbolos" id="simbolos" />Simbolos </label>
                     </div>
                         <input id="Dsenha" type="text" name="senha" autoComplete="off" placeholder="Descrição da sua senha" ref={inputDescricao} spellCheck={false}></input>
-                        <input id="Gsenha" type="text" name="senha" autoComplete="off" placeholder="Sua senha gerada/criada aqui" value={senha} onChange={(e) => setSenha(e.target.value)} spellCheck={false}></input>
+                        <PasswordInput id="Gsenha" name="senhaGerada" autoComplete="new-password" placeholder="Sua senha gerada/criada aqui"  spellCheck={false} 
+                                       value={senha} onChange={(e) => setSenha(e.target.value)} copiavel iniciarVisivel />
                         <div className="botoes">
                             <button className="imgButton" onClick={gerarSenha} disabled={gerarLoading}> {gerarLoading ? "Gerando..." : "Gerar Senha"} </button>
                             <button className="saveButton" onClick={salvarSenha} disabled={loading}> {loading ? "Salvando..." : "Salvar Senha"} </button>
@@ -626,6 +633,7 @@ function Tela() {
                         {pass.map((item) => (
                             <div className="senhaSalva" key={item.id}>
                                 <label htmlFor={`s-${item.id}`}>{item.descricao}</label>
+                                <p className="dataCriacao">Criação: {item.dataCreate && new Date(item.dataCreate).toLocaleString('pt-BR')}</p>
                                 <div className="campoSenha">
                                     <PasswordInput id={`s-${item.id}`} value={item.senha} readOnly copiavel autoHideMs={15000} />
                                     <button type="button" onClick={() => deletarSenha(item.id)} disabled={loading} aria-label={`Deletar ${item.descricao}`}>

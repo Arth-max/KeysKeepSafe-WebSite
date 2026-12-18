@@ -8,7 +8,7 @@ import './Apresentation.css'
 const RECURSOS = [
     { icone: '🔑', rotulo: 'Gerador de Senhas', descricao: 'Crie senhas fortes e seguras à sua maneira com facilidade.' },
     { icone: '🔒', rotulo: 'Cofre de Senhas', descricao: 'Armazene suas senhas com segurança, identificando-as facilmente com uma descrição.' },
-    { icone: '⏱️', rotulo: 'Historico de ações', descricao: 'Suas ações são salvas e podem ser consultadas em qualquer momento por você (informações privadas não incluidas).' }
+    { icone: '⏱️', rotulo: 'Historico de ações', descricao: 'Suas ações são salvas e podem ser consultadas em qualquer momento por você (informações privadas não inclusas).' }
 ]
 
 //Passo a passo do usuário

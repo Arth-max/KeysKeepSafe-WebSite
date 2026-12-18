@@ -72,7 +72,7 @@ function Login() {
     if (loading) return
 
     try {
-      const email = inputEmail.current.value.trim()
+      const email = inputEmail.current.value
       const senha = inputSenha.current.value
 
       if (email == '' || senha == '') {
@@ -135,8 +135,8 @@ function Login() {
     setLoading(true)
     try {
         await API.post('/usuario', {
-          nome: CinputName.current.value,
-          email: CinputEmail.current.value,
+          nome: CinputName.current.value.trim(),
+          email: CinputEmail.current.value.trim().toLowerCase(),
           senha: CinputSenha.current.value
         })
         setMsg('msgCadastro', 'Usuário cadastrado com sucesso', 'sucesso')
@@ -146,7 +146,10 @@ function Login() {
         CinputSenha.current.value = ''
         setLoading(false)
     } catch (error) {
-      if (error.response?.status == 409) {
+      if (error.response?.status === 400) {
+        setMsg('msgCadastro', 'Erro ao cadastrar usuário. Tente novamente', 'erro')
+      }
+      else if (error.response?.status == 409) {
         setMsg('msgCadastro', 'Email já em uso', 'erro')
         return
       }
@@ -154,7 +157,7 @@ function Login() {
         setMsg('msgCadastro', 'Muitas contas criadas no momento, volte mais tarde', 'erro')
         return
       }
-        setMsg('msgCadastro', 'Usuário não cadastrado, por favor tente novamente', 'erro')
+        setMsg('msgCadastro', 'Indisponibilidade do servidor no momento. Tente novamente mais tarde', 'erro')
     } finally {
       setLoading(false)
     }
@@ -162,6 +165,7 @@ function Login() {
 
   //função para enviar email para recuperar senha pela API
   async function setEmail() {
+    if (loading) return
     const email = Email.current.value.trim().toLowerCase();
     if (email === '') {
         setMsg('msgEsqueciSenha', 'por favor digite um email', 'erro')
@@ -298,7 +302,7 @@ function Login() {
           )}
 
           <button type="submit" className='btn-forgotPass' disabled={loading}>
-            {etapa === 1 ? (loading ? 'enviando...' : 'Enviar Email') : (loading ? 'Atualizando...' : 'Atualizar Senha')}</button>
+            {etapa === 1 ? (loading ? 'Enviando...' : 'Enviar Email') : (loading ? 'Atualizando...' : 'Atualizar Senha')}</button>
           <button type="button" onClick={telaLogin}>Voltar</button>
           <p id="msgEsqueciSenha"></p>
         </form>

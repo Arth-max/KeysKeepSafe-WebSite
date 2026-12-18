@@ -30,7 +30,7 @@ export default function Modal({ titulo, onClose, className = '', fecharFora = tr
     //Modais
     return (
         <div className="overlay" onMouseDown={(e) => {if (fecharFora && e.target === e.currentTarget) onClose()}}>
-        <div ref={dialogRef} className={`modal ${className}`} role="dialog" aria-modal="true" aria-label={titulo}>{children}</div>
+            <div ref={dialogRef} className={`modal ${className}`} role="dialog" aria-modal="true" aria-label={titulo}>{children}</div>
         </div>
     )
 }

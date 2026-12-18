@@ -1,4 +1,4 @@
-.App login-page {
+.App.login-page {
   display: flex;
   align-items: center;
   flex-direction: column;
@@ -10,7 +10,7 @@
   overflow-x: hidden;
   overflow-y: auto;
 }
-.App login-page::before {
+.App.login-page::before {
     content: "";
     position: absolute;
     inset: 0;
@@ -21,7 +21,7 @@
 
     z-index: 0;
 }
-.App login-page > * {
+.App.login-page > * {
     position: relative;
     z-index: 1;
 }
@@ -174,7 +174,6 @@ button:disabled {
   height: 42px;
   border-radius: 10px;
   background: linear-gradient(to right, rgba(46, 139, 87, 0.7), rgba(0, 206, 209, 0.7), rgba(30, 144, 255, 0.7));
-  border: 1px solid rgba(46, 139, 87, 0.4);
   transition: all 0.2s ease;
 }
 

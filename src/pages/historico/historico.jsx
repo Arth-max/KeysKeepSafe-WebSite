@@ -72,9 +72,9 @@ function Historico() {
             const cfgCategoria = ACOES[log.acao]?.categoria ?? ACAO_PADRAO.categoria
             if (categorias !== 'ALL' && cfgCategoria.toUpperCase() !== categorias) return false
             if (apenasHoje) {
-                const dataLog = new Date(log.horario)
+                const dataLog = new Date(log.horario).toLocaleString('pt-BR')
 
-                if(Number.isNaN(dataLog) || dataLog.toDateString() !== today) return false
+                if(Number.isNaN(dataLog) || dataLog.toString() !== today) return false
             }       
             return true
         })

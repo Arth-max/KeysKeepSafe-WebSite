@@ -43,7 +43,7 @@ function Historico() {
         let ativo = true
         const token = sessionStorage.getItem('token')
         if (!token) {
-            navigate('/')
+            navigate('/login', { replace: true })
             return
         }
         
@@ -54,8 +54,7 @@ function Historico() {
             try {
                 const data = await buscarLogs()
                 if (ativo) setLogs(data ?? [])
-            } catch (err) {
-                console.log(err)
+            } catch {
                 if (ativo) setError('Erro ao carregar histórico de ações. Tente novamente mais tarde.')
             } finally { if (ativo) setLoading(false) }
         }
@@ -63,7 +62,7 @@ function Historico() {
         void getLogs()
 
         return () => { ativo = false }
-    }, [tentativa])
+    }, [tentativa, navigate])
 
     //Constante dos Grupos (Categorias dos Logs)
     const grupos = useMemo(() => {
@@ -72,9 +71,9 @@ function Historico() {
             const cfgCategoria = ACOES[log.acao]?.categoria ?? ACAO_PADRAO.categoria
             if (categorias !== 'ALL' && cfgCategoria.toUpperCase() !== categorias) return false
             if (apenasHoje) {
-                const dataLog = new Date(log.horario).toLocaleString('pt-BR')
+                const dataLog = new Date(log.horario)
 
-                if(Number.isNaN(dataLog) || dataLog.toString() !== today) return false
+                if (!log.horario || dataLog.toDateString() !== today) return false
             }       
             return true
         })
@@ -95,7 +94,7 @@ function Historico() {
     return (
         <div className="historico-container">
             {/* Filtros de categorias */}
-            <div role="listbox">
+            <aside>
                 <div className="filtros" role="group" aria-label="Filtrar atividades">
                     {CATEGORIAS.map((c) => (
                         <button key={c.id}
@@ -108,7 +107,7 @@ function Historico() {
                     ))}
                     <button className="chip-voltar" onClick={voltar}>Voltar</button>
                 </div>
-            </div>
+            </aside>
 
             {/* Apresentação dos Logs*/}
             <main className="logs">

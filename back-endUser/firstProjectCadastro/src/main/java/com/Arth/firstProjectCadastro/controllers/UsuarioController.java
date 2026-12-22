@@ -6,10 +6,12 @@ import com.Arth.firstProjectCadastro.business.UsuarioService;
 import com.Arth.firstProjectCadastro.infrastructure.DTOs.*;
 import com.Arth.firstProjectCadastro.infrastructure.entitys.*;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.io.Resource;
 import org.springframework.http.*;
-import org.springframework.security.core.Authentication;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
@@ -40,15 +42,14 @@ public class UsuarioController {
     }
 
     @GetMapping
-    public ResponseEntity<UsuarioResponseDTO> buscarUser(Authentication authentication) {
-        User usuario = (User) authentication.getPrincipal();
+    public ResponseEntity<UsuarioResponseDTO> buscarUser(@AuthenticationPrincipal User usuario) {
         return ResponseEntity.ok(new UsuarioResponseDTO(usuario, null));
     }
 
     @PostMapping(value = "/imagem", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<Void> salvarImagem(@AuthenticationPrincipal User usuario,
                                              @RequestParam("file") MultipartFile file) throws IOException {
-        usuarioService.salvarImagem(usuario.getEmail(), file);
+        usuarioService.salvarImagem(usuario, file);
         return ResponseEntity.ok().build();
     }
 
@@ -69,7 +70,8 @@ public class UsuarioController {
     }
 
     @PostMapping("/recuperar-senha")
-    public ResponseEntity<Map<String, String>> recuperarSenhaEmail(@RequestParam String email) {
+    public ResponseEntity<Map<String, String>> recuperarSenhaEmail(
+            @RequestParam @NotBlank @Email @Size(max = 254) String email) {
         usuarioService.recuperarSenhaEmail(email);
         return ResponseEntity.ok(Map.of("mensagem", "Se o e-mail estiver cadastrado, você receberá novas instruções"));
     }
@@ -82,8 +84,8 @@ public class UsuarioController {
 
     @PostMapping("/confirmar-senha")
     public ResponseEntity<CofreDTO> confirmSenha(@AuthenticationPrincipal User usuario, @RequestBody @Valid SenhaDTO Csenha) {
-        usuarioService.confirmSenha(usuario.getEmail(), Csenha.senha());
-        return ResponseEntity.ok(new CofreDTO(tokenService.gTokenCofre(usuario), 300));
+        User confirmado = usuarioService.confirmSenha(usuario, Csenha.senha());
+        return ResponseEntity.ok(new CofreDTO(tokenService.gTokenCofre(confirmado), 300));
     }
 
     @PostMapping("/gerar-senha")
@@ -97,7 +99,7 @@ public class UsuarioController {
     public ResponseEntity<List<SenhasResponseDTO>> searchSenhas(@AuthenticationPrincipal User usuario,
                                                                 @RequestHeader(value = "X-Cofre-Token", required = false) String cofre) {
         tokenService.validarCofre(cofre, usuario);
-        return ResponseEntity.ok(usuarioService.searchSenhas(usuario.getEmail()));
+        return ResponseEntity.ok(usuarioService.searchSenhas(usuario));
     }
 
     @PostMapping("/salvar-senha")
@@ -105,23 +107,21 @@ public class UsuarioController {
                                             @RequestHeader(value = "X-Cofre-Token", required = false) String cofre,
                                             @RequestBody @Valid SalvarSenhaDTO S) {
         tokenService.validarCofre(cofre, usuario);
-        usuarioService.salvarSenha(usuario.getEmail(), S.senha(), S.descricao());
+        usuarioService.salvarSenha(usuario, S.senha(), S.descricao());
         return ResponseEntity.ok().build();
     }
 
     @DeleteMapping
-    public ResponseEntity<Void> deletarUsuarioPorEmail(@AuthenticationPrincipal User usuario,
+    public ResponseEntity<Void> deletarUsuario(@AuthenticationPrincipal User usuario,
                                                        @RequestHeader(value = "X-Cofre-Token", required = false) String cofre) {
         tokenService.validarCofre(cofre, usuario);
-        usuarioService.deletarUsuarioPorEmail(usuario.getEmail());
-        imageService.apagar(usuario.getUrlImg());
+        usuarioService.deletarUsuario(usuario);
         return ResponseEntity.noContent().build();
     }
 
     @DeleteMapping("/imagem")
-    public ResponseEntity<Void> deletarImagem(Authentication authentication) {
-        User usuario = (User) authentication.getPrincipal();
-        usuarioService.deletarImagem(usuario.getEmail());
+    public ResponseEntity<Void> deletarImagem(@AuthenticationPrincipal User usuario) {
+        usuarioService.deletarImagem(usuario);
         return ResponseEntity.noContent().build();
     }
 
@@ -130,7 +130,7 @@ public class UsuarioController {
                                              @RequestHeader(value = "X-Cofre-Token", required = false) String cofre,
                                              @RequestParam int id) {
         tokenService.validarCofre(cofre, usuario);
-        usuarioService.deletarSenha(usuario.getEmail(), id);
+        usuarioService.deletarSenha(usuario, id);
         return ResponseEntity.noContent().build();
     }
 
@@ -139,9 +139,7 @@ public class UsuarioController {
                                                                @RequestHeader(value = "X-Cofre-Token", required = false) String cofre,
                                                                @RequestBody @Valid AtualizarUsuarioDTO usuario) {
         tokenService.validarCofre(cofre, usuarioLogado);
-        usuarioService.atualizarUsuario(usuarioLogado.getEmail(), usuario);
-
-        User usuarioAtualizado = usuarioService.buscarPorEmail(usuario.email() != null ? usuario.email() : usuarioLogado.getEmail());
+        User usuarioAtualizado = usuarioService.atualizarUsuario(usuarioLogado, usuario);
         String newToken = tokenService.gToken(usuarioAtualizado);
         return ResponseEntity.ok(new UsuarioResponseDTO(usuarioAtualizado, newToken));
     }

@@ -7,6 +7,8 @@
   justify-content: center;
   z-index: 100;
   backdrop-filter: blur(3px);
+  padding: 12px;
 }
 
-.modal { max-height: 90vh; overflow-y: auto; } 
+.modal { max-height: 90dvh; overflow-y: auto; min-width: 0; }
+.modal > h1 { text-align: center; overflow-wrap: anywhere; }

@@ -15,6 +15,7 @@ import javax.imageio.ImageReader;
 import javax.imageio.stream.ImageInputStream;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -43,7 +44,8 @@ public class ImageService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Imagem inválida");
         }
 
-        try (ImageInputStream in = ImageIO.createImageInputStream(file.getInputStream())) {
+        try (InputStream arquivo = file.getInputStream();
+             ImageInputStream in = ImageIO.createImageInputStream(arquivo)) {
             if (in == null) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Não foi possível ler o arquivo");
             }

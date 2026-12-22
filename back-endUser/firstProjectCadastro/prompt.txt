@@ -1,0 +1,4 @@
+Codex, read and analisys the current code from all folders present on path 
+firstProjectCadastro/src/main. 
+
+You have permission to edit whatever you deem necessary. Telling me later what you edited and why.

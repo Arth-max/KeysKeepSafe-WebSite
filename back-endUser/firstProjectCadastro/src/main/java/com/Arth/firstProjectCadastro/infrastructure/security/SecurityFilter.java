@@ -13,14 +13,12 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
 import java.util.List;
 import java.util.Objects;
 
-@Component
 public class SecurityFilter extends OncePerRequestFilter {
     private final TokenService tokenService;
     private final UsuarioRepository repository;
@@ -33,7 +31,7 @@ public class SecurityFilter extends OncePerRequestFilter {
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain) throws ServletException, IOException {
-        if (request.getMethod().equalsIgnoreCase("OPTIONS")) {
+        if (request.getMethod().equalsIgnoreCase("OPTIONS") || rotaPublica(request)) {
             filterChain.doFilter(request, response);
             return;
         }
@@ -46,41 +44,42 @@ public class SecurityFilter extends OncePerRequestFilter {
 
         try {
             DecodedJWT jwt = tokenService.verificarToken(token);
-            if (!"acesso".equals(jwt.getClaim("tipo").asString())) {
-                throw new JWTVerificationException("Token de verificação inválido");
-            }
-
-            if (jwt.getSubject() == null) throw new JWTVerificationException("E-mail nulo");
-
-            String email = jwt.getSubject();
+            Integer usuarioId = Integer.valueOf(jwt.getSubject());
             Integer version = jwt.getClaim("version").asInt();
 
-            if (email == null || version == null) {
+            if (version == null) {
                 throw new JWTVerificationException("Claims de verificação ausente");
             }
 
-            User usuario = repository.findByEmail(email).orElse(null);
+            User usuario = repository.findById(usuarioId).orElse(null);
 
             if (usuario == null || !Objects.equals(usuario.getTokenVersion(), version)) {
                 SecurityContextHolder.clearContext();
-                response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Token inválido");
+                SecurityConfigurations.escreverErro(response, HttpServletResponse.SC_UNAUTHORIZED,  "Token inválido");
                 return;
             }
 
             var authentication = new UsernamePasswordAuthenticationToken(usuario, null, List.of());
             SecurityContextHolder.getContext().setAuthentication(authentication);
-        } catch (JWTVerificationException e) {
+        } catch (JWTVerificationException | NumberFormatException e) {
             SecurityContextHolder.clearContext();
             log.warn("Token inválido ou expirado");
-            response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Token inválido ou expirado");
+            SecurityConfigurations.escreverErro(response, HttpServletResponse.SC_UNAUTHORIZED,  "Token inválido ou expirado");
             return;
         }
         filterChain.doFilter(request, response);
     }
 
+    private boolean rotaPublica(HttpServletRequest request) {
+        String rota = request.getServletPath();
+        return ("POST".equals(request.getMethod()) &&
+                ("/usuario".equals(rota) || "/usuario/login".equals(rota) || "/usuario/recuperar-senha".equals(rota)))
+                || ("PUT".equals(request.getMethod()) && "/usuario/atualizar-senha".equals(rota));
+    }
+
     private String recoverToken(HttpServletRequest request) {
         String authHeader = request.getHeader("Authorization");
-        if (authHeader == null || !authHeader.startsWith("Bearer ")) { return null; }
+        if (authHeader == null || !authHeader.regionMatches(true, 0, "Bearer ", 0, 7)) { return null; }
         String token = authHeader.substring(7).trim();
         return token.isEmpty() ? null: token;
     }

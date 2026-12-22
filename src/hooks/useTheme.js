@@ -9,7 +9,7 @@ function inicial() {
     try {
         const salvo = localStorage.getItem(KEY)
         if (salvo === 'light' || salvo === 'dark') return salvo
-    } catch (error) {
+    } catch {
         console.warn("Não foi possível carregar o tema")
     }
     return claroNoSistema().matches ? 'light' : 'dark'

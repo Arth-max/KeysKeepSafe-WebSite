@@ -1,0 +1,4 @@
+Codex, read and analysis the current code for the front-end path: KeysKeepSafe-webSite/src
+Checking layout, issues connection with back-end
+
+You have permission to edit whatever you deem necessary

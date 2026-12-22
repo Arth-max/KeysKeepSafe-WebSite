@@ -3,7 +3,7 @@ import './Login.css'
 import Logo from '../../assets/senha.png'
 import { useState, useRef } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
-import API, { validarSenha, setMsg, clearMsg } from '../../hooks/user.js'
+import API, { validarSenha, setMsg, clearMsg, mensagemErro } from '../../hooks/user.js'
 import Footer from '../../components/Footer/Footer.jsx'
 import PasswordInput from '../../components/Password/Password.jsx'
 
@@ -32,11 +32,9 @@ function Login() {
   const Email = useRef()
 
  //Introdução da tecla Enter
-  function handleKeyPress(acao) {
-    return (e) => {
+  function handleSubmit(e, acao) {
       e.preventDefault()
       if (!loading) acao()
-    }
   }
 
   //Funções relacionadas aos estados da tela\\
@@ -52,6 +50,8 @@ function Login() {
   function telaCadastro() {
     setTela('cadastro')
     clearMsg('msgLogin')
+    setEtapa(1)
+    setEmailRec('')
   }
   //ativar tela esqueci senha
   function forgotPassword() {
@@ -72,7 +72,7 @@ function Login() {
     if (loading) return
 
     try {
-      const email = inputEmail.current.value
+      const email = inputEmail.current.value.trim().toLowerCase()
       const senha = inputSenha.current.value
 
       if (email == '' || senha == '') {
@@ -86,12 +86,17 @@ function Login() {
         senha: senha
       })
 
+      if (typeof response.data?.token !== 'string' || !response.data.token) {
+        setMsg('msgLogin', 'Resposta inválida do servidor. Tente novamente.', 'erro')
+        return
+      }
       sessionStorage.setItem('token', response.data.token)
 
       inputEmail.current.value = ''
       inputSenha.current.value = ''
 
       navigate('/tela', {
+        replace: true,
         state: {
           usuario: {
             nome: response.data.nome,
@@ -108,7 +113,7 @@ function Login() {
         const seg = error.response.headers['retry-after']
         setMsg('msgLogin', `Tente novamente em ${seg ?? 'alguns'} segundos`, 'erro')
       } else {
-        setMsg('msgLogin', 'Sem conexão com o servidor. Tente novamente mais tarde', 'erro')
+        setMsg('msgLogin', mensagemErro(error, 'Não foi possível entrar. Tente novamente.'), 'erro')
       }
     } finally {
       setLoading(false)
@@ -117,9 +122,18 @@ function Login() {
 
   //função criar usuários pela API
   async function createUsers() {
-    if (CinputName.current.value === "" || CinputEmail.current.value === "" || CinputSenha.current.value === "") {
+    if (loading) return
+    if (CinputName.current.value.trim() === "" || CinputEmail.current.value.trim() === "" || CinputSenha.current.value === "") {
       setMsg('msgCadastro', 'Por favor digite todos os campos', 'erro')
       setLoading(false)
+      return
+    }
+    if (CinputName.current.value.trim().length < 3) {
+      setMsg('msgCadastro', 'O nome deve ter pelo menos 3 caracteres', 'erro')
+      return
+    }
+    if (new TextEncoder().encode(CinputSenha.current.value).length > 72) {
+      setMsg('msgCadastro', 'A senha deve ter no máximo 72 bytes', 'erro')
       return
     }
     if (CinputSenha.current.value.length < 8) {
@@ -147,7 +161,8 @@ function Login() {
         setLoading(false)
     } catch (error) {
       if (error.response?.status === 400) {
-        setMsg('msgCadastro', 'Erro ao cadastrar usuário. Tente novamente', 'erro')
+        setMsg('msgCadastro', mensagemErro(error, 'Erro ao cadastrar usuário. Tente novamente'), 'erro')
+        return
       }
       else if (error.response?.status == 409) {
         setMsg('msgCadastro', 'Email já em uso', 'erro')
@@ -157,7 +172,7 @@ function Login() {
         setMsg('msgCadastro', 'Muitas contas criadas no momento, volte mais tarde', 'erro')
         return
       }
-        setMsg('msgCadastro', 'Indisponibilidade do servidor no momento. Tente novamente mais tarde', 'erro')
+        setMsg('msgCadastro', mensagemErro(error, 'Indisponibilidade do servidor no momento. Tente novamente mais tarde'), 'erro')
     } finally {
       setLoading(false)
     }
@@ -178,7 +193,7 @@ function Login() {
 
         setEtapa(2)
         setEmailRec(email)
-        setMsg('msgEsqueciSenha', 'Um código foi enviado para o seu email', 'sucesso')
+        setMsg('msgEsqueciSenha', 'Se o email estiver cadastrado, você receberá um código.', 'sucesso')
     } catch (error) {
       if (!error.response) {
         setMsg('msgEsqueciSenha', 'Sem conexão com o servidor. Tente novamente mais tarde', 'erro')
@@ -188,7 +203,7 @@ function Login() {
         setMsg('msgEsqueciSenha', 'Muitas tentativas, tente novamente mais tarde', 'erro')
         return 
       }
-        setMsg('msgEsqueciSenha', 'Se o email estiver cadastrado, você receberá instruções por lá', 'sucesso')
+        setMsg('msgEsqueciSenha', mensagemErro(error, 'Não foi possível solicitar o código. Tente novamente.'), 'erro')
     } finally {
         setLoading(false)
     }
@@ -196,11 +211,12 @@ function Login() {
 
   //função atualizar senha dos usuários pela API
   async function updatePassUsers() {
+    if (loading) return
     const email = emailRec
     const cod = codigo.current.value
     const Nsenha = NinputSenha.current.value
 
-    if (cod === '') {
+    if (!/^\d{6}$/.test(cod)) {
       setMsg('msgEsqueciSenha', 'Por favor digite o código enviado pelo email', 'erro')
       setLoading(false)
       return
@@ -208,6 +224,10 @@ function Login() {
     if (Nsenha.length < 8) {
       setMsg('msgEsqueciSenha', 'Senha inválida, por favor digite uma senha com ao menos 8 caracteres', 'erro')
       setLoading(false)
+      return
+    }
+    if (new TextEncoder().encode(Nsenha).length > 72) {
+      setMsg('msgEsqueciSenha', 'A senha deve ter no máximo 72 bytes', 'erro')
       return
     }
     if (!validarSenha(Nsenha)) {
@@ -240,44 +260,43 @@ function Login() {
     <div className='App login-page'>
       {/* Botões de cadastro e Login */}
       <div className='botoes'>
-        <button id="btnApresentacao" className='botoesPrincipais' onClick={telaApresentacao}>Sobre</button>
-        <button id="btnLogin" className={`botoesPrincipais ${tela !== 'cadastro' ? 'btn-clicked' : ''}`} onClick={telaLogin}>Fazer Login</button>
-        <button id="btnCadastro" className={`botoesPrincipais ${tela === 'cadastro' ? 'btn-clicked' : ''}`} onClick={telaCadastro}>Não possui conta?</button>
+        <button disabled={loading} id="btnApresentacao" className='botoesPrincipais' onClick={telaApresentacao}>Sobre</button>
+        <button disabled={loading} id="btnLogin" className={`botoesPrincipais ${tela !== 'cadastro' ? 'btn-clicked' : ''}`} onClick={telaLogin}>Fazer Login</button>
+        <button disabled={loading} id="btnCadastro" className={`botoesPrincipais ${tela === 'cadastro' ? 'btn-clicked' : ''}`} onClick={telaCadastro}>Não possui conta?</button>
       </div>
 
       {/* Tela Login */}
-      <form className='login' style={{ display: tela === 'login' ? 'flex' : 'none' }} onSubmit={handleKeyPress(findUsers)}>
+      {tela === 'login' && <form className='login' onSubmit={e => handleSubmit(e, findUsers)}>
         <div className='title'>
           <img className="logoImg" src={Logo} alt="" /> 
           <h1>KeysKeepSafe</h1>
         </div>
         <div className="divider"></div>
         <h2>Login</h2>
-        <input name="email" autoComplete="email" type="email" placeholder='Seu Email' ref={inputEmail} />
+        <input name="email" autoComplete="email" type="email" placeholder='Seu Email' aria-label="Email" maxLength={254} ref={inputEmail} />
         <PasswordInput name="senha" placeholder='Senha' autoComplete="current-password" inputRef={inputSenha} />
-        <button onClick={forgotPassword} className='a-forgotPass' type="button">Esqueci minha senha</button>
+        <button onClick={forgotPassword} disabled={loading} className='a-forgotPass' type="button">Esqueci minha senha</button>
         <button type="submit" className='btn-login' disabled={loading}>{loading ? 'Entrando...' : 'Entrar'}</button>
-        <p id="msgLogin"></p>
-      </form>
+        <p id="msgLogin" role="status"></p>
+      </form>}
 
       {/* Tela Cadastro */}
-      <form className='cadastro' style={{ display: tela === 'cadastro' ? 'flex' : 'none' }} onSubmit={handleKeyPress(createUsers)}>
+      {tela === 'cadastro' && <form className='cadastro' onSubmit={e => handleSubmit(e, createUsers)}>
         <div className='title'>
           <img className="logoImg" src={Logo} alt="" /> 
           <h1>KeysKeepSafe</h1>
         </div>
         <div className="divider"></div>
         <h2>Faça seu Cadastro!</h2>
-        <input name="name" autoComplete="name" type="text" placeholder='Nome' ref={CinputName} />
-        <input name="Email" autoComplete="email" type="email" placeholder='Email' ref={CinputEmail} />
+        <input name="name" autoComplete="name" type="text" placeholder='Nome' aria-label="Nome" maxLength={100} ref={CinputName} />
+        <input name="Email" autoComplete="email" type="email" placeholder='Email' aria-label="Email" maxLength={254} ref={CinputEmail} />
         <PasswordInput name="senha" placeholder='Senha' autoComplete="new-password" inputRef={CinputSenha} />
         <button className="btn-cadastro" type="submit" disabled={loading}>{loading ? 'Cadastrando...' : 'Cadastrar'}</button>
-        <p id="msgCadastro"></p>
-      </form>
+        <p id="msgCadastro" role="status"></p>
+      </form>}
 
       {/* Tela Esqueci Senha */}
-         <form className='forgotPass' onSubmit={handleKeyPress(etapa === 1 ? setEmail : updatePassUsers)} 
-               style={{ display: tela === 'esqueciSenha' ? 'flex' : 'none' }}>
+         {tela === 'esqueciSenha' && <form className='forgotPass' onSubmit={e => handleSubmit(e, etapa === 1 ? setEmail : updatePassUsers)}>
           <div className='title'>
             <img className="logoImg" src={Logo} alt="" /> 
             <h1>KeysKeepSafe</h1>
@@ -288,7 +307,7 @@ function Login() {
           {/* Etapa 1 */}
           {etapa === 1 && (
             <>
-              <input id='email' autoComplete="email" name="Email" type="email" placeholder='Digite seu Email' ref={Email} />
+              <input id='email' autoComplete="email" name="Email" type="email" placeholder='Digite seu Email' aria-label="Email" maxLength={254} ref={Email} />
             </>
           )}
 
@@ -296,16 +315,16 @@ function Login() {
           {etapa === 2 && (
             <>
           <input id='codigo' autoComplete="one-time-code" type="text" inputMode='numeric' maxLength={6} 
-                 pattern="[0-9]{6}" placeholder='Digite o código enviado pelo email' ref={codigo} />
+                 pattern="[0-9]{6}" placeholder='Digite o código enviado pelo email' aria-label="Código de recuperação" ref={codigo} />
           <PasswordInput id="Nsenha" placeholder='Digite sua nova senha' autoComplete="new-password" inputRef={NinputSenha} />
             </>
           )}
 
           <button type="submit" className='btn-forgotPass' disabled={loading}>
             {etapa === 1 ? (loading ? 'Enviando...' : 'Enviar Email') : (loading ? 'Atualizando...' : 'Atualizar Senha')}</button>
-          <button type="button" onClick={telaLogin}>Voltar</button>
-          <p id="msgEsqueciSenha"></p>
-        </form>
+          <button type="button" disabled={loading} onClick={telaLogin}>Voltar</button>
+          <p id="msgEsqueciSenha" role="status"></p>
+        </form>}
       <Footer />
     </div>
   )

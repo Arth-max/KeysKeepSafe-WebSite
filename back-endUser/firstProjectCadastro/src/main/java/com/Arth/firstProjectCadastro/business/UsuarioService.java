@@ -2,15 +2,23 @@ package com.Arth.firstProjectCadastro.business;
 
 import com.Arth.firstProjectCadastro.infrastructure.DTOs.AtualizarUsuarioDTO;
 import com.Arth.firstProjectCadastro.infrastructure.DTOs.SenhasResponseDTO;
-import com.Arth.firstProjectCadastro.infrastructure.entitys.User;
 import com.Arth.firstProjectCadastro.infrastructure.entitys.SenhasSalvas;
+import com.Arth.firstProjectCadastro.infrastructure.entitys.User;
 import com.Arth.firstProjectCadastro.infrastructure.repositorys.LogsRepository;
 import com.Arth.firstProjectCadastro.infrastructure.repositorys.SenhasRepository;
 import com.Arth.firstProjectCadastro.infrastructure.repositorys.UsuarioRepository;
-import jakarta.transaction.Transactional;
+import lombok.RequiredArgsConstructor;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -21,63 +29,54 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
-
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.web.multipart.MultipartFile;
-import org.springframework.web.server.ResponseStatusException;
+import java.util.Objects;
 
 @Service
+@RequiredArgsConstructor
 public class UsuarioService {
+    private static final Logger log = LoggerFactory.getLogger(UsuarioService.class);
     private final UsuarioRepository repository;
-    private final EmailService EmailService;
-    private final SenhasService SenhasService;
+    private final EmailService emailService;
+    private final SenhasService senhasService;
     private final LogService logService;
     private final ImageService imageService;
     private final SenhasRepository senhasRepository;
     private final LogsRepository logsRepository;
+    private final LoginAttemptService loginAttempt;
     private final BCryptPasswordEncoder encoder = new BCryptPasswordEncoder();
     private final SecureRandom random = new SecureRandom();
-    private static final Logger log = LoggerFactory.getLogger(UsuarioService.class);
-    private final LoginAttemptService loginAttempt;
-
-    public UsuarioService(UsuarioRepository repository, EmailService EmailService,
-                          SenhasRepository senhasRepository, LogsRepository logsRepository, SenhasService SenhasService,
-                          LogService logService, ImageService imageService, LoginAttemptService loginAttempt) {
-        this.EmailService = EmailService;
-        this.repository = repository;
-        this.senhasRepository = senhasRepository;
-        this.logsRepository = logsRepository;
-        this.SenhasService = SenhasService;
-        this.logService = logService;
-        this.imageService = imageService;
-        this.loginAttempt = loginAttempt;
-    }
+    private final String hashInexistente = encoder.encode("senha-inexistente");
 
     public void salvarUsuario(String nome, String email, String senha) {
-        User usuario = new User();
+        if (nome == null || nome.trim().length() < 3) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Nome muito curto");
+        }
+        String emailNormalizado = normalizeEmail(email);
+        if (repository.existsByEmail(emailNormalizado)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "E-mail já existente");
+        }
 
-        usuario.setNome(nome);
-        usuario.setEmail(normalizeEmail(email));
-
-        String senhaHash = encoder.encode(senha);
-        usuario.setSenha(senhaHash);
-        log.info("Cadastro realizado");
-        repository.save(usuario);
+        User usuario = User.builder()
+                .nome(nome.trim())
+                .email(emailNormalizado)
+                .senha(hashSenha(senha))
+                .build();
+        salvarConta(usuario);
+        log.info("Cadastro realizado (usuarioId={})", usuario.getId());
     }
 
-    @Transactional
+    @Transactional(noRollbackFor = ResponseStatusException.class)
     public User login(String email, String senha) {
-        log.debug("Tentativa de login");
-        String id = email.trim().toLowerCase(Locale.ROOT);
-
+        String id = normalizeEmail(email);
+        User usuario = repository.findByEmailForUpdate(id).orElse(null);
         if (loginAttempt.bloqueado(id)) {
             throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,
                     "Muitas tentativas. Tente novamente em alguns minutos");
         }
 
-        User usuario = repository.findByEmail(normalizeEmail(email.trim())).orElse(null);
-        if (usuario == null || !encoder.matches(senha, usuario.getSenha())) {
+        boolean senhaCorreta = senhaConfere(senha, usuario == null ? hashInexistente : usuario.getSenha());
+
+        if (usuario == null || !senhaCorreta) {
             loginAttempt.failed(id);
             if (usuario != null) {
                 logService.register(usuario, "LOGIN_BAD", "Tentativa de login mal-sucedida");
@@ -85,296 +84,273 @@ public class UsuarioService {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "E-mail ou senha incorretos");
         }
 
-        if (usuario.getCodigoRecuperacao() != null || usuario.getCodExpiracao() != null) {
-            usuario.setCodigoRecuperacao(null);
-            usuario.setCodExpiracao(null);
-            repository.save(usuario);
-        }
-
+        limparRecuperacao(usuario);
         loginAttempt.succed(id);
-        log.info("Login realizado (usuarioId={})", usuario.getId());
         logService.register(usuario, "LOGIN", "Login bem-sucedido");
-        usuario.setTentativasCodigo(0);
+        log.info("Login realizado (usuarioId={})", usuario.getId());
         return usuario;
     }
 
-    @Transactional
-    public void salvarImagem(String email, MultipartFile file) throws IOException {
-        User usuario = repository.findByEmail(normalizeEmail(email)).orElseThrow(
-                () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuário não encontrado")
-        );
-
+    @Transactional(rollbackFor = IOException.class)
+    public void salvarImagem(User principal, MultipartFile file) throws IOException {
+        User usuario = usuarioAutenticado(principal);
         String urlAntiga = usuario.getUrlImg();
-        usuario.setUrlImg(imageService.salvar(file));
-        repository.save(usuario);
-
-        imageService.apagar(urlAntiga);
+        String novaImagem = imageService.salvar(file);
+        excluirImagemAposTransacao(urlAntiga, novaImagem);
+        usuario.setUrlImg(novaImagem);
         logService.register(usuario, "IMAGEM_ADICIONADA", "Uma imagem foi adicionada ao fundo do site do seu perfil");
     }
 
     @Transactional
-    public void deletarImagem(String email) {
-        User usuario = repository.findByEmail(normalizeEmail(email)).orElseThrow(
-                () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuário não encontrado")
-        );
-
+    public void deletarImagem(User principal) {
+        User usuario = usuarioAutenticado(principal);
         String imgUrl = usuario.getUrlImg();
         usuario.setUrlImg(null);
-        repository.save(usuario);
-        imageService.apagar(imgUrl);
-
-        log.info("Imagem deletada (usuarioId={})", usuario.getId());
-        logService.register(usuario, "IMAGEM_DELETADA",
-                "Uma imagem de fundo da sua conta foi deletada");
+        excluirImagemAposTransacao(imgUrl, null);
+        logService.register(usuario, "IMAGEM_DELETADA", "Uma imagem de fundo da sua conta foi deletada");
     }
 
+    @Transactional
     public void recuperarSenhaEmail(String email) {
-        log.debug("Enviando email");
-        User usuario = repository.findByEmail(normalizeEmail(email)).orElse(null);
-
+        User usuario = repository.findByEmailForUpdate(normalizeEmail(email)).orElse(null);
         if (usuario == null) return;
 
         if (usuario.getCodExpiracao() != null && usuario.getCodExpiracao().isAfter(LocalDateTime.now())) {
             return;
         }
 
-        int codigo = 100000 + random.nextInt(900000);
-        String cod = String.valueOf(codigo);
-        usuario.setCodigoRecuperacao(cod);
+        String codigo = String.valueOf(100000 + random.nextInt(900000));
+        usuario.setCodigoRecuperacao(encoder.encode(codigo));
         usuario.setCodExpiracao(LocalDateTime.now().plusMinutes(10));
         usuario.setTentativasCodigo(0);
-        repository.saveAndFlush(usuario);
-        EmailService.enviarEmail(usuario.getEmail(), "Recuperação de senha", "Seu código é: " + usuario.getCodigoRecuperacao() + "\nDigite este código no site para continuar operação");
-        log.info("Email enviado (usuarioId={})", usuario.getId());
+
+        boolean enviado = emailService.enviarEmail(usuario.getEmail(), "Recuperação de senha",
+                "Seu código é: " + codigo + "\nDigite este código no site para continuar operação");
+        if (!enviado) {
+            limparRecuperacao(usuario);
+        }
     }
 
+    @Transactional(noRollbackFor = ResponseStatusException.class)
     public void atualizarSenha(String email, String cod, String novaSenha) {
-        log.debug("Atualizando senha");
-        User usuarioEntity = repository.findByEmail(normalizeEmail(email)).orElseThrow(() -> {
-            log.warn("Erro ao atualizar senha: Usuário não encontrado");
-            return new ResponseStatusException(HttpStatus.BAD_REQUEST, "Usuario não encontrado");
-        });
+        User usuario = repository.findByEmailForUpdate(normalizeEmail(email)).orElseThrow(this::codigoInvalido);
 
-        String codigoEsperado = usuarioEntity.getCodigoRecuperacao();
-
-        if (usuarioEntity.getCodigoRecuperacao() == null || usuarioEntity.getCodExpiracao() == null) {
-            log.warn("Erro ao atualizar a senha: Código inexistente");
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Código inexistente, por favor digite o código");
+        if (usuario.getCodigoRecuperacao() == null || usuario.getCodExpiracao() == null) {
+            throw codigoInvalido();
         }
 
-        if (!LocalDateTime.now().isBefore(usuarioEntity.getCodExpiracao())) {
-            usuarioEntity.setCodigoRecuperacao(null);
-            usuarioEntity.setCodExpiracao(null);
-            repository.saveAndFlush(usuarioEntity);
-
-            log.warn("Código expirado (usuarioId={})", usuarioEntity.getId());
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Código expirado");
+        if (!LocalDateTime.now().isBefore(usuario.getCodExpiracao())) {
+            limparRecuperacao(usuario);
+            throw codigoInvalido();
         }
 
-        if (!MessageDigest.isEqual(codigoEsperado.getBytes(StandardCharsets.UTF_8), cod.getBytes(StandardCharsets.UTF_8))) {
-            int t = usuarioEntity.getTentativasCodigo() + 1;
-
-            if (t >= 5) {
-                usuarioEntity.setCodigoRecuperacao(null);
-                usuarioEntity.setCodExpiracao(null);
-                t = 0;
+        String codigoEsperado = usuario.getCodigoRecuperacao();
+        // Códigos emitidos antes da atualização continuam válidos até expirarem.
+        boolean codigoCorreto = codigoEsperado.matches("[0-9]{6}")
+                ? MessageDigest.isEqual(codigoEsperado.getBytes(StandardCharsets.UTF_8), cod.getBytes(StandardCharsets.UTF_8))
+                : encoder.matches(cod, codigoEsperado);
+        if (!codigoCorreto) {
+            int tentativas = usuario.getTentativasCodigo() + 1;
+            if (tentativas >= 5) {
+                // Mantém o prazo para evitar emitir outro código imediatamente.
+                usuario.setCodigoRecuperacao(null);
             }
-            usuarioEntity.setTentativasCodigo(t);
-            repository.saveAndFlush(usuarioEntity);
-            log.warn("Código inválido (usuarioId={})", usuarioEntity.getId());
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Código inválido");
+            usuario.setTentativasCodigo(tentativas);
+            throw codigoInvalido();
         }
 
-        if (novaSenha == null || novaSenha.isBlank()) {
-            log.warn("Erro ao atualizar senha: campo vazio");
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A senha não pode ser vazia");
-        }
-
-        usuarioEntity.setSenha(encoder.encode(novaSenha));
-        usuarioEntity.setCodigoRecuperacao(null);
-        usuarioEntity.setCodExpiracao(null);
-        usuarioEntity.setTokenVersion(usuarioEntity.getTokenVersion() + 1);
-        usuarioEntity.setTentativasCodigo(0);
-        repository.save(usuarioEntity);
-        log.info("Senha atualizada (usuarioId={})", usuarioEntity.getId());
-        logService.register(usuarioEntity, "SENHA_ATUALIZADA", "Sua senha do site foi atualizada");
+        usuario.setSenha(hashSenha(novaSenha));
+        limparRecuperacao(usuario);
+        usuario.setTokenVersion(usuario.getTokenVersion() + 1);
+        loginAttempt.succed(normalizeEmail(email));
+        logService.register(usuario, "SENHA_ATUALIZADA", "Sua senha do site foi atualizada");
+        log.info("Senha atualizada (usuarioId={})", usuario.getId());
     }
 
-    public void confirmSenha(String email, String senha) {
-        User usuario = repository.findByEmail(normalizeEmail(email)).orElseThrow(
-                () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuario não encontrado")
-        );
-        if (!encoder.matches(senha, usuario.getSenha())) {
+    @Transactional
+    public User confirmSenha(User principal, String senha) {
+        User usuario = usuarioAutenticado(principal);
+        if (!senhaConfere(senha, usuario.getSenha())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Senha incorreta");
         }
+        return usuario;
     }
 
-    public String gerarSenha(int tamanho, Boolean numeros, Boolean Maiusculas, Boolean Minusculas, Boolean Especiais) {
-        StringBuilder pool = new StringBuilder();
-        StringBuilder senhaCriada = new StringBuilder();
-
+    public String gerarSenha(int tamanho, boolean numeros, boolean maiusculas, boolean minusculas, boolean especiais) {
         if (tamanho < 8 || tamanho > 20) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Senha muito grande ou muito pequena");
         }
-
-        if (!numeros && !Maiusculas && !Minusculas && !Especiais) {
+        List<String> categorias = new ArrayList<>();
+        if (numeros) categorias.add("0123456789");
+        if (maiusculas) categorias.add("ABCDEFGHIJKLMNOPQRSTUVWXYZ");
+        if (minusculas) categorias.add("abcdefghijklmnopqrstuvwxyz");
+        if (especiais) categorias.add("!@#$%&*()<>{}/-");
+        if (categorias.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Indique pelo menos uma categoria");
         }
 
-        String numerosCharacters = "0123456789";
-        String maiusculasCharacters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-        String minusculasCharacters = "abcdefghijklmnopqrstuvwxyz";
-        String especiaisCharacters = "!@#$%&*()<>{}/-";
-        int obrigatorios = 0;
-
-        if (Boolean.TRUE.equals(numeros)) {
-            pool.append(numerosCharacters);
-            senhaCriada.append(numerosCharacters.charAt(random.nextInt(numerosCharacters.length())));
-            obrigatorios++;
+        String pool = String.join("", categorias);
+        List<Character> caracteres = new ArrayList<>(tamanho);
+        for (String categoria : categorias) {
+            caracteres.add(categoria.charAt(random.nextInt(categoria.length())));
         }
-        if (Boolean.TRUE.equals(Maiusculas)) {
-            pool.append(maiusculasCharacters);
-            senhaCriada.append(maiusculasCharacters.charAt(random.nextInt(maiusculasCharacters.length())));
-            obrigatorios++;
-        }
-        if (Boolean.TRUE.equals(Minusculas)) {
-            pool.append(minusculasCharacters);
-            senhaCriada.append(minusculasCharacters.charAt(random.nextInt(minusculasCharacters.length())));
-            obrigatorios++;
-        }
-        if (Boolean.TRUE.equals(Especiais)) {
-            pool.append(especiaisCharacters);
-            senhaCriada.append(especiaisCharacters.charAt(random.nextInt(especiaisCharacters.length())));
-            obrigatorios++;
+        while (caracteres.size() < tamanho) {
+            caracteres.add(pool.charAt(random.nextInt(pool.length())));
         }
 
-        if (pool.isEmpty()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Selecione um tipo de caracterer");
-
-        for (int i = obrigatorios; i < tamanho; i++) {
-            senhaCriada.append(pool.charAt(random.nextInt(pool.length())));
-        }
-        List<Character> Caracteres = new ArrayList<>();
-        for (int j = 0; j < senhaCriada.length(); j++) {
-            Caracteres.add(senhaCriada.charAt(j));
-        }
-        Collections.shuffle(Caracteres, random);
-        StringBuilder result = new StringBuilder();
-
-        for (char c: Caracteres) {
-            result.append(c);
-        }
-
-        return result.toString();
+        Collections.shuffle(caracteres, random);
+        StringBuilder resultado = new StringBuilder(tamanho);
+        caracteres.forEach(resultado::append);
+        return resultado.toString();
     }
 
-    public void salvarSenha(String email, String Ssenha, String descricao) {
-        log.debug("Salvando senha");
-        User usuarioEntity = repository.findByEmail(email).orElseThrow(() -> {
-            log.warn("Erro ao salvar senha: Usuário não encontrado");
-            return new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuario não encontrado");
-        });
-
-        if (descricao == null || descricao.isBlank()) {
-            log.warn("Falta de descrição");
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Coloque uma descricao para salvar a senha");
-        }
-
-        if (Ssenha == null || Ssenha.isBlank()) {
-            log.warn("Sem senha");
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Se quiser salvar uma senha, coloque uma senha");
+    @Transactional
+    public void salvarSenha(User principal, String senha, String descricao) {
+        User usuario = usuarioAutenticado(principal);
+        if (descricao == null || descricao.isBlank() || senha == null || senha.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Informe a descrição e a senha");
         }
 
         String senhaCripto;
         try {
-            senhaCripto = SenhasService.encrypt(Ssenha);
+            senhaCripto = senhasService.encrypt(senha);
         } catch (Exception e) {
-            log.error("Erro ao criptografar senha (usuarioId={})", usuarioEntity.getId(), e);
-            throw new RuntimeException("Erro ao criptografar a senha");
+            throw new IllegalStateException("Erro ao criptografar a senha", e);
         }
 
-        SenhasSalvas salvarSenha = SenhasSalvas.builder()
-                .descricao(descricao).senhaCrypto(senhaCripto)
-                .dataCriacao(LocalDateTime.now()).usuario(usuarioEntity)
+        SenhasSalvas senhaSalva = SenhasSalvas.builder()
+                .descricao(descricao)
+                .senhaCrypto(senhaCripto)
+                .dataCriacao(LocalDateTime.now())
+                .usuario(usuario)
                 .build();
 
-        senhasRepository.save(salvarSenha);
-        log.info("Senha salva (usuarioId={})", usuarioEntity.getId());
-        logService.register(usuarioEntity,
-                "SENHA_SALVA", "Nova senha adicionada na conta");
+        senhasRepository.save(senhaSalva);
+        logService.register(usuario, "SENHA_SALVA", "Nova senha adicionada na conta");
     }
 
-    public List<SenhasResponseDTO> searchSenhas(String email) {
-        User usuario = repository.findByEmail(normalizeEmail(email)).orElseThrow(
-                () -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Usuário não encontrado")
-        );
-
+    @Transactional
+    public List<SenhasResponseDTO> searchSenhas(User principal) {
+        User usuario = usuarioAutenticado(principal);
         return senhasRepository.findByUsuario(usuario).stream()
-                .map(s -> {
+                .map(senha -> {
                     try {
-                        return new SenhasResponseDTO(
-                                s.getId(), s.getDataCriacao(),
-                                s.getDescricao(), SenhasService.decrypt(s.getSenhaCrypto())
-                        );
+                        return new SenhasResponseDTO(senha.getId(), senha.getDataCriacao(),
+                                senha.getDescricao(), senhasService.decrypt(senha.getSenhaCrypto()));
                     } catch (Exception e) {
-                        log.error("Error ao descriptografar senhas (usuarioId={})", usuario.getId());
-                        throw new RuntimeException("Erro ao descriptografar senhas");
+                        throw new IllegalStateException("Erro ao descriptografar senhas", e);
                     }
                 }).toList();
     }
 
-    public void atualizarUsuario(String email, AtualizarUsuarioDTO usuarioUpdate) {
-        log.debug("Atualizando usuário");
-        String novoEmail = usuarioUpdate.email() == null ? null : normalizeEmail(usuarioUpdate.email());
-
-        User usuarioEntity = repository.findByEmail(normalizeEmail(email)).orElseThrow(() -> {
-            log.warn("Erro ao atualizar usuário: Usuário não encontrado");
-            return new ResponseStatusException(HttpStatus.BAD_REQUEST, "Usuario não encontrado");
-        });
-
-        if (novoEmail != null && !novoEmail.isBlank() && !novoEmail.equals(usuarioEntity.getEmail())) {
-            if (repository.existsByEmail(novoEmail)) throw new ResponseStatusException(HttpStatus.CONFLICT, "E-mail já existente");
-            usuarioEntity.setEmail(novoEmail);
-        }
-
-        if (usuarioUpdate.nome() == null && usuarioUpdate.email() == null && usuarioUpdate.senha() == null) {
+    @Transactional
+    public User atualizarUsuario(User principal, AtualizarUsuarioDTO atualizacao) {
+        User usuario = usuarioAutenticado(principal);
+        if (atualizacao.nome() == null && atualizacao.email() == null && atualizacao.senha() == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Informe pelo menos um campo para atualização");
         }
 
-        if (usuarioUpdate.nome() != null && !usuarioUpdate.nome().isBlank()) { usuarioEntity.setNome(usuarioUpdate.nome()); }
-        if (usuarioUpdate.senha() != null && !usuarioUpdate.senha().isBlank()) { usuarioEntity.setSenha(encoder.encode(usuarioUpdate.senha())); }
-        usuarioEntity.setTokenVersion(usuarioEntity.getTokenVersion() + 1);
-        repository.saveAndFlush(usuarioEntity);
-        log.info("Usuário atualizado (usuarioId={})", usuarioEntity.getId());
-        logService.register(usuarioEntity,
-                "ATUALIZACAO_DE_CONTA", "Alterações feitas nas informações de sua conta");
+        if (atualizacao.email() != null) {
+            String novoEmail = normalizeEmail(atualizacao.email());
+            if (novoEmail.isBlank()) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "E-mail inválido");
+            }
+            if (!novoEmail.equals(usuario.getEmail())) {
+                if (repository.existsByEmail(novoEmail)) {
+                    throw new ResponseStatusException(HttpStatus.CONFLICT, "E-mail já existente");
+                }
+                usuario.setEmail(novoEmail);
+            }
+        }
+
+        if (atualizacao.nome() != null) {
+            String nome = atualizacao.nome().trim();
+            if (nome.length() < 3) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Nome muito curto");
+            }
+            usuario.setNome(nome);
+        }
+
+        if (atualizacao.senha() != null) {
+            usuario.setSenha(hashSenha(atualizacao.senha()));
+        }
+
+        limparRecuperacao(usuario);
+        usuario.setTokenVersion(usuario.getTokenVersion() + 1);
+        salvarConta(usuario);
+        logService.register(usuario, "ATUALIZACAO_DE_CONTA", "Alterações feitas nas informações de sua conta");
+        return usuario;
     }
 
     @Transactional
-    public void deletarUsuarioPorEmail(String email) {
-        User usuario = repository.findByEmail(normalizeEmail(email)).orElseThrow(
-                () -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Usuário não encontrado")
-        );
-        log.info("Usuário deletado");
+    public void deletarUsuario(User principal) {
+        User usuario = usuarioAutenticado(principal);
         senhasRepository.deleteByUsuario(usuario);
         logsRepository.deleteByUsuario(usuario);
         repository.delete(usuario);
+        excluirImagemAposTransacao(usuario.getUrlImg(), null);
     }
 
-    public void deletarSenha(String email, int id) {
-        User usuarioEntity = repository.findByEmail(normalizeEmail(email)).orElseThrow(() -> {
-            log.warn("Erro ao deletar senha: Usuário não encontrado");
-            return new ResponseStatusException(HttpStatus.BAD_REQUEST, "Usuario não encontrado");
+    @Transactional
+    public void deletarSenha(User principal, int id) {
+        User usuario = usuarioAutenticado(principal);
+        SenhasSalvas senha = senhasRepository.findByIdAndUsuario(id, usuario).orElseThrow(
+                () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Senha não encontrada"));
+        senhasRepository.delete(senha);
+        logService.register(usuario, "SENHA_DELETADA", "Uma senha foi deletada de sua conta");
+    }
+
+    private User usuarioAutenticado(User principal) {
+        User usuario = repository.findByIdForUpdate(principal.getId()).orElseThrow(
+                () -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Sessão inválida"));
+        if (!Objects.equals(usuario.getTokenVersion(), principal.getTokenVersion())) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Sessão expirada");
+        }
+        return usuario;
+    }
+
+    private void salvarConta(User usuario) {
+        try {
+            repository.saveAndFlush(usuario);
+        } catch (DataIntegrityViolationException e) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Não foi possível salvar a conta", e);
+        }
+    }
+
+    private void excluirImagemAposTransacao(String imagemAntiga, String imagemNova) {
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCompletion(int status) {
+                if (status == STATUS_COMMITTED) {
+                    imageService.apagar(imagemAntiga);
+                } else {
+                    imageService.apagar(imagemNova);
+                }
+            }
         });
-
-        SenhasService.deletarSenha(email, id);
-        log.info("Senha deletada (usuarioId={})", usuarioEntity.getId());
-        logService.register(usuarioEntity, "SENHA_DELETADA", "Uma senha foi deletada de sua conta");
     }
 
-    public User buscarPorEmail(String email) {
-        return repository.findByEmail(normalizeEmail(email)).orElseThrow(
-                () -> new ResponseStatusException(HttpStatus.BAD_REQUEST,"Usuário não encontrado")
-        );
+    private void limparRecuperacao(User usuario) {
+        usuario.setCodigoRecuperacao(null);
+        usuario.setCodExpiracao(null);
+        usuario.setTentativasCodigo(0);
+    }
+
+    private ResponseStatusException codigoInvalido() {
+        return new ResponseStatusException(HttpStatus.BAD_REQUEST, "Código inválido ou expirado");
+    }
+
+    private boolean senhaConfere(String senha, String hash) {
+        return senha != null && senha.getBytes(StandardCharsets.UTF_8).length <= 72
+                && encoder.matches(senha, hash);
+    }
+
+    private String hashSenha(String senha) {
+        if (senha == null || senha.isBlank() || senha.length() < 8
+                || senha.getBytes(StandardCharsets.UTF_8).length > 72) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A senha deve ter no mínimo 8 caracteres e no máximo 72 bytes");
+        }
+        return encoder.encode(senha);
     }
 
     private String normalizeEmail(String email) {

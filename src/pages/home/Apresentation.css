@@ -41,6 +41,16 @@
     transform: translateY(-4px);
     opacity: 0.8;
 }
+.apresentation button {
+    width: auto;
+    min-height: 40px;
+    height: auto;
+    padding: 12px 20px;
+}
+.apresentation-hero button {
+    background: var(--btn-verde);
+    color: var(--btn-texto);
+}
 
 .ap-btnLC { 
     background: linear-gradient(to bottom right, #008000, #006400); border-color: #2E8B57; 
@@ -84,7 +94,7 @@
 
 .ap-cards { 
     display: grid; 
-    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); 
+    grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
     gap: 16px; animation: cards-appear 0.4s ease-in-out;
 }
 @keyframes cards-appear {

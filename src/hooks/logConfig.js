@@ -2,7 +2,7 @@
 import Login from "../assets/login.png"
 import Perfil from "../assets/perfil.png"
 import Salvar from "../assets/save.png"
-import Lixeira from "../assets/lixeira.png"
+import Lixeira from "../assets/Lixeira.png"
 
 //Dicionário de cada categoria, rotulo, icone e tom de cor dos Logs
 export const ACOES = {

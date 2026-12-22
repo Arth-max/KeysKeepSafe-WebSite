@@ -31,7 +31,7 @@ public class TokenService {
         try {
             return JWT.create()
                     .withIssuer(ISSUER)
-                    .withSubject(usuario.getEmail())
+                    .withSubject(usuario.getId().toString())
                     .withExpiresAt(Instant.now().plus(2, ChronoUnit.HOURS))
                     .withClaim("tipo", TIPO_ACESSO)
                     .withClaim("version", usuario.getTokenVersion())
@@ -46,7 +46,7 @@ public class TokenService {
         try {
             return JWT.create()
                     .withIssuer(ISSUER)
-                    .withSubject(usuario.getEmail())
+                    .withSubject(usuario.getId().toString())
                     .withExpiresAt(Instant.now().plusSeconds(COFRE_SECONDS))
                     .withClaim("cofre", TIPO_COFRE)
                     .withClaim("version", usuario.getTokenVersion())
@@ -61,6 +61,9 @@ public class TokenService {
         return JWT.require(Algorithm.HMAC256(secretKey))
                 .withIssuer(ISSUER)
                 .withClaim("tipo", TIPO_ACESSO)
+                .withClaimPresence("exp")
+                .withClaimPresence("sub")
+                .withClaimPresence("version")
                 .build()
                 .verify(token);
     }
@@ -75,13 +78,16 @@ public class TokenService {
             jwt = JWT.require(Algorithm.HMAC256(secretKey))
                     .withIssuer(ISSUER)
                     .withClaim("cofre", TIPO_COFRE)
+                    .withClaimPresence("exp")
+                    .withClaimPresence("sub")
+                    .withClaimPresence("version")
                     .build()
                     .verify(token);
         } catch (JWTVerificationException e) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Confirmação expirada ou inválida");
         }
 
-        boolean sameUser = usuario.getEmail().equals(jwt.getSubject());
+        boolean sameUser = usuario.getId().toString().equals(jwt.getSubject());
         boolean sameVersion = Objects.equals(usuario.getTokenVersion(), jwt.getClaim("version").asInt());
 
         if (!sameUser || !sameVersion) {

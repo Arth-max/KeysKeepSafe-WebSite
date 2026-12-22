@@ -6,7 +6,7 @@ import jakarta.validation.constraints.Size;
 public record AtualizarUsuarioDTO(
         @Size(min = 3, max = 100, message = "Nome muito longo ou muito curto")
         String nome,
-        @Size(max = 255, message = "E-mail muito longo")
+        @Size(max = 254, message = "E-mail muito longo")
         @Email
         String email,
         @Size(min= 8, max = 128, message = "Senha muito longa ou muito curta")

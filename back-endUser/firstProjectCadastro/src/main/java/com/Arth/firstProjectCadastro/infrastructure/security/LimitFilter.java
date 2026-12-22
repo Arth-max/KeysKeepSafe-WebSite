@@ -14,6 +14,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import java.io.IOException;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicLong;
 
 public class LimitFilter extends OncePerRequestFilter {
     private static final Logger log = LoggerFactory.getLogger(LimitFilter.class);
@@ -32,12 +33,13 @@ public class LimitFilter extends OncePerRequestFilter {
             Map.entry("POST /usuario/confirmar-senha",    new Rule("confirmar", 5, 300_000, true)),
             Map.entry("GET /usuario/buscar-senhas",       new Rule("buscar", 15, 300_000, true)),
             Map.entry("POST /usuario/salvar-senha",       new Rule("salvar", 30, 600_000, true)),
-            Map.entry("DELETE /usuario/deletar-senha",    new Rule("salvar", 30, 600_000, true)),
+            Map.entry("DELETE /usuario/deletar-senha",    new Rule("deletar", 30, 600_000, true)),
             Map.entry("PUT /usuario",                     new Rule("perfil", 10, 300_000, true)),
             Map.entry("DELETE /usuario",                  new Rule("excluir", 3, 3_600_000, true))
     );
 
     private final Map<String, Window> windows = new ConcurrentHashMap<>();
+    private final AtomicLong proximaLimpeza = new AtomicLong();
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
@@ -47,7 +49,7 @@ public class LimitFilter extends OncePerRequestFilter {
             return;
         }
 
-        Rule regra = REGRAS.getOrDefault(request.getMethod() + " " + request.getRequestURI(), geral);
+        Rule regra = REGRAS.getOrDefault(request.getMethod() + " " + request.getServletPath(), geral);
         Integer usuarioID = usuarioAutenticadoId();
         String owner = (regra.porUsuario() && usuarioID != null) ? "u: " + usuarioID : "ip: " + request.getRemoteAddr();
         String chave = owner + "|" + regra.nome();
@@ -57,7 +59,7 @@ public class LimitFilter extends OncePerRequestFilter {
             if (atual == null || now - atual.inicio >= atual.duracao) {
                 return new Window(now, regra.janelaMs(), 1);
             }
-            return new Window(atual.inicio(), atual.duracao(), atual.contagem() + 1);
+            return new Window(atual.inicio(), atual.duracao(), Math.min(atual.contagem() + 1, regra.max() + 1));
         });
 
         cleanExpiradas(now);
@@ -86,7 +88,8 @@ public class LimitFilter extends OncePerRequestFilter {
      }
 
      private void cleanExpiradas(long now) {
-        if (windows.size() > 10_000) {
+        long limpeza = proximaLimpeza.get();
+        if (now >= limpeza && proximaLimpeza.compareAndSet(limpeza, now + 60_000)) {
             windows.entrySet().removeIf(e -> now - e.getValue().inicio >= e.getValue().duracao);
         }
      }

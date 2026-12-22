@@ -2,10 +2,10 @@ package com.Arth.firstProjectCadastro.infrastructure.DTOs;
 
 import com.Arth.firstProjectCadastro.infrastructure.entitys.Log;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 
-public record LogsDTO(Long id, String acao, String descricao, LocalDateTime horario) {
-    public LogsDTO(Log L) {
-        this(L.getId(), L.getAcao(), L.getDescricao(), L.getHorario());
+public record LogsDTO(Long id, String acao, String descricao, Instant horario) {
+    public LogsDTO(Log log) {
+        this(log.getId(), log.getAcao(), log.getDescricao(), log.getHorario());
     }
 }

@@ -21,7 +21,6 @@ public class CorsConfigurations {
                 List.of("GET", "POST", "PUT", "DELETE", "OPTIONS")
         );
 
-        configuration.setAllowedHeaders(List.of("Authorization", "Content-Type"));
         configuration.setExposedHeaders(List.of("Retry-After"));
         configuration.setAllowedHeaders(List.of("Authorization", "Content-Type", "X-Cofre-Token"));
 

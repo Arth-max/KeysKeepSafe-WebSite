@@ -1,4 +1,4 @@
-package com.Arth.firstProjectCadastro.controller;
+package com.Arth.firstProjectCadastro.controllers;
 
 import com.Arth.firstProjectCadastro.business.LogService;
 import com.Arth.firstProjectCadastro.infrastructure.DTOs.LogsDTO;
@@ -14,7 +14,7 @@ import java.util.List;
 @RestController
 @RequestMapping("/usuario/logs")
 public class LogController {
-    private LogService logService;
+    private final LogService logService;
 
     public LogController(LogService logService) {
         this.logService = logService;

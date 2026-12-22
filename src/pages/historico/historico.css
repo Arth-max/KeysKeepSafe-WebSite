@@ -1,7 +1,4 @@
-:root {
-    --fundo-item: #25252D;
-    --texto: #F4F4F5;
-    --texto-suave: #A1A1AA;
+.historico-container {
     --destaque: #22C55E;
 }
 
@@ -27,7 +24,7 @@
 
 .filtros { 
     display: flex; flex-direction: column ;
-    gap: 12px; background: rgba(0, 0, 0, 0.25); 
+    gap: 12px; background: var(--card);
     position: sticky; top: 25px; border: 1px solid rgba(255, 255, 255, 0.1);
     backdrop-filter: blur(10px); border-radius: 12px; padding: 20px;
 }
@@ -43,6 +40,7 @@
     box-sizing: border-box;
     background: linear-gradient(135deg, rgba(0, 100, 0, 0.5), #0d2b1a, rgba(0, 128, 0, 0.4));
     color: #F4F4F5; font-size: 14px; font-weight: 600;
+    height: auto; min-height: 40px;
     cursor: pointer; 
 }
 .chip-voltar {
@@ -64,9 +62,9 @@
 }
 .chip.ativo { 
     background: linear-gradient(135deg, rgba(0, 255, 127, 0.4), rgba(60, 179, 113, 0.4), rgba(46, 139, 87, 0.4)); 
-    border-color: lightgreen; color: #000000;
+    border-color: var(--acento); color: var(--texto);
 }
-.chip-hoje.ativo { align-self: center; background: #166530; border-color: #22C55E; margin: 10px; }
+.chip-hoje.ativo { align-self: center; background: #166530; border-color: #22C55E; color: white; }
 .chip:focus-visible { outline: 2px solid var(--destaque); outline-offset: 2px; }
 
 .logs-list { margin-top: 24px; display: flex; flex-direction: column; gap: 20px; }
@@ -79,8 +77,8 @@
 }
 
 .estado { margin: 0; padding: 32px 0; text-align: center; color: var(--texto-suave); }
-.estado.erro { color: #F87171; display: flex; flex-direction: column; align-items: center; }
-.estado.erro p { margin: 0; }
+.estado.erro { color: var(--erro); display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.estado.erro p { margin: 0; color: var(--erro); }
 
 @media (max-width: 750px) {
     .historico-container { 

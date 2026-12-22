@@ -2,17 +2,22 @@
 import axios from 'axios'
 
 const API = axios.create({
-  baseURL: import.meta.env.VITE_API_URL ?? 'http://localhost:8081'
+  baseURL: import.meta.env.VITE_API_URL ?? (import.meta.env.DEV ? '/api' : 'http://localhost:8081'),
+  timeout: 30000
 })
 
-const ROTAS_AUTH = ['/usuario/login', '/usuario/recuperar-senha', '/usuario/atualizar-senha']
+function rotaPublica(config) {
+    const caminho = (config?.url ?? '').split('?')[0]
+    return (config?.method === 'post' && ['/usuario', '/usuario/login', '/usuario/recuperar-senha'].includes(caminho))
+        || (config?.method === 'put' && caminho === '/usuario/atualizar-senha')
+}
 
 //Intercepta o token enviado pelo backend no login
 API.interceptors.request.use(
     (config) => {
         const token = sessionStorage.getItem("token")
 
-        if (token) {
+        if (token && !rotaPublica(config)) {
             config.headers.Authorization = `Bearer ${token}`
         }
         return config
@@ -26,9 +31,9 @@ API.interceptors.request.use(
 API.interceptors.response.use(
   r => r,
   error => {
-    const caminho = (error.config?.url ?? '').split()[0]
-    const publica = ROTAS_AUTH.some(rota => caminho.endsWith(rota))
-    if (error.response?.status === 401 && !publica) {
+    const token = sessionStorage.getItem('token')
+    if (error.response?.status === 401 && !rotaPublica(error.config)
+        && token && error.config?.headers?.Authorization === `Bearer ${token}`) {
       sessionStorage.removeItem('token')
       if (window.location.pathname !== '/login') window.location.assign('/login')
     }
@@ -39,6 +44,7 @@ API.interceptors.response.use(
 //Função para buscar logs
 export async function buscarLogs() {
     const response = await API.get('/usuario/logs');
+    if (!Array.isArray(response.data)) throw new Error('Resposta inválida')
     return response.data;
 }
 
@@ -58,6 +64,16 @@ export function setMsg(id, mensagem, tipo) {
     msg.classList.add(tipo === 'sucesso' ? 'msg-sucesso' : 'msg-erro')
     msg.style.color = ''
     msg.textContent = mensagem
+}
+
+export function mensagemErro(error, fallback) {
+    if (!error.response) return 'Sem conexão com o servidor. Tente novamente mais tarde.'
+    if (error.response.status === 429) {
+        const segundos = error.response.headers?.['retry-after']
+        return segundos ? `Muitas tentativas. Tente novamente em ${segundos} segundos.` : 'Muitas tentativas. Tente novamente mais tarde.'
+    }
+    if (error.response.status >= 500) return fallback
+    return error.response.data?.erro || fallback
 }
 
 //função para validar senha conforme regras

@@ -7,7 +7,7 @@ import jakarta.validation.constraints.Size;
 
 public record AtualizarSenhaDTO(
         @NotBlank(message = "O E-mail não pode ser nulo")
-        @Size(max = 255, message = "E-mail muito longo")
+        @Size(max = 254, message = "E-mail muito longo")
         @Email
         String email,
         @NotBlank

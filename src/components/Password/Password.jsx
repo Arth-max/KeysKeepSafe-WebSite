@@ -1,5 +1,5 @@
 //importações de imagens, arquivos e funções
-import { useCallback, useRef, useEffect, useState } from 'react'
+import { useImperativeHandle, useRef, useEffect, useState } from 'react'
 import abrirSenha from '../../assets/verSenha.png'
 import desverSenha from '../../assets/desverSenha.png'
 import copiar from '../../assets/copiar-e-colar.png'
@@ -7,15 +7,11 @@ import './Password.css'
 
 export default function PasswordInput({ inputRef, autoHideMs, copiavel = false, iniciarVisivel = false, className='', ...props }) {
   const [verSenha, setVerSenha] = useState(iniciarVisivel)
-  const [copiado, setCopiado] = useState(false)
+  const [copiado, setCopiado] = useState(null)
   const innerRef = useRef(null)
   const timerCopia = useRef(null)
 
-  const setRefs = useCallback((e) => {
-    innerRef.current = e
-    if (typeof inputRef === 'function') inputRef(e)
-    else if (inputRef) inputRef.current = e
-  }, [inputRef])
+  useImperativeHandle(inputRef, () => innerRef.current, [])
 
   async function copiarSenha() {
     const valor = innerRef.current?.value
@@ -25,7 +21,7 @@ export default function PasswordInput({ inputRef, autoHideMs, copiavel = false, 
     try {
       await navigator.clipboard.writeText(valor)
       setCopiado('ok')
-    } catch (error) {
+    } catch {
       setCopiado('erro')
     }
     timerCopia.current = setTimeout(() => setCopiado(null), 2000)
@@ -42,7 +38,7 @@ export default function PasswordInput({ inputRef, autoHideMs, copiavel = false, 
 
   return (
     <div className={`senhas ${copiavel ? 'copiavel' : ''} ${className}`}>
-      <input {...props} ref={setRefs} type={verSenha ? 'text' : 'password'} />
+      <input {...props} ref={innerRef} type={verSenha ? 'text' : 'password'} aria-label={props['aria-label'] ?? props.placeholder} />
 
       {copiavel && (
         <button type="button" className="divSenhas copiar" onClick={copiarSenha}

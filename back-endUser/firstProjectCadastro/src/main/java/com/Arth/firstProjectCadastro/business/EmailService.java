@@ -3,6 +3,7 @@ package com.Arth.firstProjectCadastro.business;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.mail.MailException;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.stereotype.Service;
@@ -19,7 +20,7 @@ public class EmailService {
         this.emailSender = emailSender;
     }
 
-    public String enviarEmail(String destinatario, String assunto, String mensagem) {
+    public boolean enviarEmail(String destinatario, String assunto, String mensagem) {
         try {
             SimpleMailMessage email = new SimpleMailMessage();
             email.setFrom(remetente);
@@ -28,12 +29,11 @@ public class EmailService {
             email.setText(mensagem);
             emailSender.send(email);
 
-            System.out.println("EMAIL ENVIADO!");
-            log.info("Email enviado (usuarioEmail={})", destinatario);
-            return "email enviado!";
-        } catch(Exception e) {
-            log.error("Erro ao enviar o email ", e);
-            return "Erro ao enviar o email " + e;
+            log.info("Email de recuperação enviado");
+            return true;
+        } catch (MailException e) {
+            log.error("Erro ao enviar o email de recuperação ({})", e.getClass().getSimpleName());
+            return false;
         }
     }
 }

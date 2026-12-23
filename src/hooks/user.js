@@ -2,7 +2,8 @@
 import axios from 'axios'
 
 const API = axios.create({
-  baseURL: import.meta.env.VITE_API_URL ?? (import.meta.env.DEV ? '/api' : 'http://localhost:8081'),
+  baseURL: import.meta.env.VITE_API_URL?.trim() ||
+    (import.meta.env.DEV ? '/api' : 'https://keyskeepsafe-website-production.up.railway.app'),
   timeout: 30000
 })
 

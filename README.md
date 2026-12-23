@@ -125,7 +125,7 @@ npm run dev
 
 Por padrão, o Vite disponibiliza a aplicação em `http://localhost:5173`.
 
-A URL da API pode ser configurada por meio da variável `VITE_API_URL`, cujo valor local padrão é `http://localhost:8081`.
+A URL da API pode ser configurada por meio da variável `VITE_API_URL`. Em desenvolvimento, o Vite encaminha as requisições de `/api` para `http://localhost:8081`. A versão de produção utiliza por padrão `https://keyskeepsafe-website-production.up.railway.app`. Alterações em `VITE_API_URL` na Vercel exigem uma nova implantação.
 
 ### Back-end
 

@@ -14,7 +14,7 @@ public class CorsConfigurations {
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
 
-        configuration.setAllowedOrigins(List.of("http://localhost:5173", "keys-keep-safe-web-site.vercel.app"));
+        configuration.setAllowedOrigins(List.of("http://localhost:5173", "https://keys-keep-safe-web-site.vercel.app"));
 
 
         configuration.setAllowedMethods(

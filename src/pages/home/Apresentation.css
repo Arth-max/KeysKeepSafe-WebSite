@@ -103,7 +103,7 @@
 }
 
 .ap-titulo {
-    background: var(--card-grad); border: 1px solid var(--card-borda); 
+    background: var(--apresentation-grad); border: 1px solid var(--card-borda);
     border-radius: 16px; padding: 24px; transition: all 0.3s ease;
 }
 .ap-titulo:hover {

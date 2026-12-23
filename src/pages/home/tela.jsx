@@ -6,8 +6,10 @@ import Edit from '../../assets/Edit.png'
 import Sun from '../../assets/Sol.png'
 import Moon from '../../assets/Lua.png'
 import Lixeira from '../../assets/Lixeira.png'
-import Logo from '../../assets/senha.png'
 import Relogio from '../../assets/relogio.png'
+import Perfil from '../../assets/perfil.png'
+import Olho from '../../assets/olho.png'
+import Senha from '../../assets/password.png'
 import API, { setMsg, OpenCloseInputs, clearMsg, clearInputs, mensagemErro } from '../../hooks/user.js'
 import useTheme from '../../hooks/useTheme.js'
 import { useState, useRef, useEffect } from 'react'
@@ -552,39 +554,38 @@ function Tela() {
     useEffect(() => () => clearTimeout(tokenCofre.current.timer), [])
 
     return (
-        <div id="main" className={`App ${backgroundImg ? 'com-fundo' : ''}`} 
+        <div id="main" className={`App dashboard-page ${backgroundImg ? 'com-fundo' : ''}`}
              style={backgroundImg ? { backgroundImage: `url(${backgroundImg})` } : {}}>
             {/* Cabeçalho */}
             <header className="cabecalho">
-                <img className="cImg" src={Logo} alt="KeysKeepSafe"/> 
                 <h1>KeysKeepSafe</h1>
                 <div className="botoes">
-                    <button className="editButton" disabled={carregandoUsuario || !!erroUsuario} onClick={() => { setOpenConfig(false); setBackgroundConfig(prev => !prev) }} aria-label="Mudar Wallpaper do site" aria-expanded={backgroundConfig}>
-                        <img src={Edit} alt="Mudar Imagem de fundo"/>
+                    <button className="editButton" disabled={carregandoUsuario || !!erroUsuario} onClick={() => { setOpenConfig(false); setBackgroundConfig(prev => !prev) }} aria-label="Mudar imagem de fundo" aria-expanded={backgroundConfig} aria-controls="backgroundConfig">
+                        <img src={Edit} alt=""/>
                     </button>
-                    <button className="configButton" onClick={abrirConfig} aria-expanded={OpenConfig}><img src={Config} alt="Configurações"/></button>
+                    <button className="configButton" onClick={abrirConfig} aria-label="Configurações" aria-expanded={OpenConfig} aria-controls="Config"><img src={Config} alt=""/></button>
+                </div>
+
+                {/* Configurações */}
+                <div id="Config" className="configurations" style={{ display: OpenConfig ? 'flex' : 'none' }}>
+                    <h2>Configurações</h2>
+                    <button className="themeButton" onClick={alternar}>
+                        <img src={temaClaro ? Moon : Sun} alt=""/> {temaClaro ? 'Tema escuro' : 'Tema claro'}
+                    </button>
+                    <button className="logButton" onClick={() => navigate('/historico')}> <img src={Relogio} alt=""/> Suas Atividades </button>
+                    <button className="deleteButton" onClick={deleteUsers} disabled={loading || carregandoUsuario || !!erroUsuario}> <img src={Lixeira} alt=""/> Deletar Conta </button>
+                    <p id="msgConfig" role="status"></p>
+                </div>
+
+                {/* Mudar imagem de fundo */}
+                <div id="backgroundConfig" className="configurations" style={{ display: backgroundConfig ? 'flex' : 'none' }}>
+                    <h2>Mudar Imagem de fundo</h2>
+                    <label htmlFor="File" className="btn-file"> {uploading ? "Carregando..." : "Escolher arquivo"} </label>
+                    <input id="File" type="file" accept="image/png, image/jpeg" onChange={sendImage} disabled={uploading} className="input-file"/>
+                    {backgroundImg && <button id="DelImg" className="delImgButton" onClick={removeImg} disabled={uploading}> Remover Imagem </button>}
+                    <p id="msgImg" role="status"></p>
                 </div>
             </header>
-
-            {/* Configurações */}
-            <div id="Config" className="configurations" style={{ display: OpenConfig ? 'flex' : 'none' }}>
-                <h2> Configurações </h2>
-                <button className="themeButton" onClick={alternar}> 
-                    <img src={temaClaro ? Sun : Moon} alt=""/> {temaClaro ? 'Tema escuro' : 'Tema claro'}
-                </button>
-                <button className="logButton" onClick={() => navigate('/historico')}> <img src={Relogio} alt=""/> Suas Atividades </button>
-                <button className="deleteButton" onClick={deleteUsers} disabled={loading || carregandoUsuario || !!erroUsuario}> <img src={Lixeira} alt=""/> Deletar Conta </button>
-                <p id="msgConfig" role="status"></p>
-            </div>
-
-            {/* Mudar imagem de fundo */}
-            <div id="backgroundConfig" className="configurations" style={{ display: backgroundConfig ? 'flex' : 'none' }}>
-                <h2>Mudar Imagem de fundo</h2>
-                <label htmlFor="File" className="btn-file"> {uploading ? "Carregando..." : "Escolher arquivo"} </label>
-                <input id="File" type="file" accept="image/png, image/jpeg" onChange={sendImage} disabled={uploading} className="input-file"/>
-                {backgroundImg && <button id="DelImg" className="delImgButton" onClick={removeImg} disabled={uploading}> Remover Imagem </button>}
-                <p id="msgImg" role="status"></p>
-            </div>
 
             {/* Site */}
             <main className="principal">
@@ -595,21 +596,21 @@ function Tela() {
                 {/* Card de informações do usuário */}
                 <section className="cards">
                     <div className="card">
-                        <h2>🙋‍♂️ Seu Perfil</h2>
+                        <h2><span className="card-icon"><img src={Perfil} alt="" /></span>Seu Perfil</h2>
                         <p> Visualize e edite suas informações de usuário </p>
                         <button onClick={infoPerfil} disabled={carregandoUsuario || !!erroUsuario}> Visualizar </button>
                     </div>
                 
                     {/* Card para visualizar ou criar/gerar senhas */}
                     <div className="card">
-                        <h2>🔑 Gerador de Senhas</h2>
+                        <h2><span className="card-icon"><img src={Senha} alt="" /></span>Gerador de Senhas</h2>
                         <p> Crie ou gere suas senhas aqui </p>
                         <button onClick={createS} disabled={carregandoUsuario || !!erroUsuario}> Ir gerar/criar Senhas </button>
                     </div>
 
                     {/* Card Visualizar Senhas */}
                      <div className="card">
-                        <h2>👁️‍🗨️ Visualizar Senhas Salvas </h2>
+                        <h2><span className="card-icon"><img src={Olho} alt="" /></span>Visualizar Senhas Salvas</h2>
                         <p> Visualize as suas senhas no site aqui </p>
                         <button onClick={infoConfirmSenhas} disabled={loading || carregandoUsuario || !!erroUsuario}> Visualizar senhas salvas </button>
                     </div>

@@ -13,7 +13,8 @@
   --texto: #fff;       --erro: #ff8a8a;   --sucesso: #6ee7a0; 
   --texto-suave: rgba(255, 255, 255, .75);  --titulo: rgba(64, 224, 208, 0.8);
   --card: rgba(20, 20, 20, .5);
-  --card-grad: linear-gradient(135deg, rgba(0, 100, 0, 0.5), #0d2b1a, rgba(46, 139, 87, 0.2));
+  --apresentation-grad: linear-gradient(135deg, rgba(0, 100, 0, 0.5), #0d2b1a, rgba(46, 139, 87, 0.2));
+  --card-grad: linear-gradient(135deg, rgba(0, 100, 0, 0.6), rgba(46, 139, 87, 0.7), #0f3620);
   --tela-grad: linear-gradient(to right, rgba(0, 0, 0, 0.5), #1b2a1f);
   --card-borda: rgba(255, 255, 255, .2);
   --campo: rgba(105, 105, 105, .15); --campo-borda: rgba(255, 255, 255, .25);
@@ -37,6 +38,7 @@
   --texto-suave: #35503f;   --titulo: rgba(0, 128, 128, 0.8);
   --card: rgba(255, 255, 255, .7); 
   --card-grad: linear-gradient(to right, rgba(255, 255, 255,.85), rgba(207, 232, 216,.75));
+  --apresentation-grad: var(--card-grad);
   --tela-grad: linear-gradient(to right, rgba(255, 255, 255,.85), rgba(207, 232, 216,.75));
   --card-borda: rgba(20, 60, 35, .2);
   --campo: rgba(255, 255, 255, .7); --campo-borda: rgba(20, 60, 35, .35);

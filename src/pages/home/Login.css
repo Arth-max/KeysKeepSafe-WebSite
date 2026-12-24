@@ -92,11 +92,6 @@
   text-align: center;
 }
 
-.logoImg {
-  width: 32px;
-  height: 32px;
-}
-
 .title {
   display: flex;
   align-items: center;

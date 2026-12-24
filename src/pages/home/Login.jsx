@@ -268,7 +268,6 @@ function Login() {
       {/* Tela Login */}
       {tela === 'login' && <form className='login' onSubmit={e => handleSubmit(e, findUsers)}>
         <div className='title'>
-          <img className="logoImg" src={Logo} alt="" /> 
           <h1>KeysKeepSafe</h1>
         </div>
         <div className="divider"></div>
@@ -282,8 +281,7 @@ function Login() {
 
       {/* Tela Cadastro */}
       {tela === 'cadastro' && <form className='cadastro' onSubmit={e => handleSubmit(e, createUsers)}>
-        <div className='title'>
-          <img className="logoImg" src={Logo} alt="" /> 
+        <div className='title'> 
           <h1>KeysKeepSafe</h1>
         </div>
         <div className="divider"></div>
@@ -298,7 +296,6 @@ function Login() {
       {/* Tela Esqueci Senha */}
          {tela === 'esqueciSenha' && <form className='forgotPass' onSubmit={e => handleSubmit(e, etapa === 1 ? setEmail : updatePassUsers)}>
           <div className='title'>
-            <img className="logoImg" src={Logo} alt="" /> 
             <h1>KeysKeepSafe</h1>
           </div>
 

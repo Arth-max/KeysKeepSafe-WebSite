@@ -15,8 +15,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -96,8 +94,8 @@ public class UsuarioService {
         User usuario = usuarioAutenticado(principal);
         String urlAntiga = usuario.getUrlImg();
         String novaImagem = imageService.salvar(file);
-        excluirImagemAposTransacao(urlAntiga, novaImagem);
         usuario.setUrlImg(novaImagem);
+        imageService.apagar(urlAntiga);
         logService.register(usuario, "IMAGEM_ADICIONADA", "Uma imagem foi adicionada ao fundo do site do seu perfil");
     }
 
@@ -106,7 +104,7 @@ public class UsuarioService {
         User usuario = usuarioAutenticado(principal);
         String imgUrl = usuario.getUrlImg();
         usuario.setUrlImg(null);
-        excluirImagemAposTransacao(imgUrl, null);
+        imageService.apagar(imgUrl);
         logService.register(usuario, "IMAGEM_DELETADA", "Uma imagem de fundo da sua conta foi deletada");
     }
 
@@ -288,7 +286,7 @@ public class UsuarioService {
         senhasRepository.deleteByUsuario(usuario);
         logsRepository.deleteByUsuario(usuario);
         repository.delete(usuario);
-        excluirImagemAposTransacao(usuario.getUrlImg(), null);
+        imageService.apagar(usuario.getUrlImg());
     }
 
     @Transactional
@@ -315,19 +313,6 @@ public class UsuarioService {
         } catch (DataIntegrityViolationException e) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Não foi possível salvar a conta", e);
         }
-    }
-
-    private void excluirImagemAposTransacao(String imagemAntiga, String imagemNova) {
-        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-            @Override
-            public void afterCompletion(int status) {
-                if (status == STATUS_COMMITTED) {
-                    imageService.apagar(imagemAntiga);
-                } else {
-                    imageService.apagar(imagemNova);
-                }
-            }
-        });
     }
 
     private void limparRecuperacao(User usuario) {

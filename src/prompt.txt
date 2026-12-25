@@ -1,4 +1,5 @@
-Codex, read and analysis the current code for the front-end path: KeysKeepSafe-webSite/src
-Checking layout, issues connection with back-end
+Codex, all have been worked well, but I found one issue when adding an image. 
+The image is loeaded on the background, but the message on the div 'backgroundConfig' stills saying 'Imagem enviada. Aguardando atualização'.
+When I logout the website and log in again, the image don't load. 
 
-You have permission to edit whatever you deem necessary
+Check for any issues with loading or saving images

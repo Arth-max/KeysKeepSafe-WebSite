@@ -1,12 +1,19 @@
 package com.Arth.firstProjectCadastro.business;
 
+import com.Arth.firstProjectCadastro.infrastructure.entitys.ImagemFundo;
+import com.Arth.firstProjectCadastro.infrastructure.repositorys.ImagemFundoRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -14,11 +21,11 @@ import javax.imageio.ImageIO;
 import javax.imageio.ImageReader;
 import javax.imageio.stream.ImageInputStream;
 import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.Iterator;
 import java.util.Locale;
 import java.util.UUID;
@@ -33,12 +40,14 @@ public class ImageService {
     private static final Logger log = LoggerFactory.getLogger(ImageService.class);
 
     private final Path pasta;
+    private final ImagemFundoRepository imagens;
 
-    public ImageService(@Value("${app.upload.dir}") String dir) throws IOException {
+    public ImageService(@Value("${app.upload.dir}") String dir, ImagemFundoRepository imagens) {
         this.pasta = Path.of(dir).toAbsolutePath().normalize();
-        Files.createDirectories(pasta);
+        this.imagens = imagens;
     }
 
+    @Transactional(propagation = Propagation.MANDATORY, rollbackFor = IOException.class)
     public String salvar(MultipartFile file) throws IOException {
         if (file.isEmpty() || file.getSize() > MAX_BYTES) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Imagem inválida");
@@ -82,22 +91,12 @@ public class ImageService {
                 String ext = formato.equals("png") ? "png" : "jpg";
                 String nome = UUID.randomUUID() + "." + ext;
 
-                Path temporario = Files.createTempFile(pasta, "upload-", ".tmp");
-
-                try {
-                    boolean salvo = ImageIO.write(img, ext, temporario.toFile());
-
-                    if (!salvo) {
-                        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Formato não suportado");
-                    }
-
-                    Path destino = pasta.resolve(nome);
-                    Files.move(temporario, destino, StandardCopyOption.ATOMIC_MOVE);
-
-                    return nome;
-                } finally {
-                    Files.deleteIfExists(temporario);
+                var conteudo = new ByteArrayOutputStream();
+                if (!ImageIO.write(img, ext, conteudo)) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Formato não suportado");
                 }
+                imagens.save(new ImagemFundo(nome, conteudo.toByteArray()));
+                return nome;
             } finally {
                 reader.dispose();
             }
@@ -108,6 +107,12 @@ public class ImageService {
         if (nome == null || !NOME_VALIDO.matcher(nome).matches()) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         }
+        return imagens.findById(nome)
+                .<Resource>map(imagem -> new ByteArrayResource(imagem.getConteudo()))
+                .orElseGet(() -> carregarArquivo(nome));
+    }
+
+    private Resource carregarArquivo(String nome) {
         Path arquivo = pasta.resolve(nome).normalize();
         if (!arquivo.startsWith(pasta) || !Files.isRegularFile(arquivo) || !Files.isReadable(arquivo)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
@@ -115,8 +120,20 @@ public class ImageService {
         return new FileSystemResource(arquivo);
     }
 
+    @Transactional(propagation = Propagation.MANDATORY)
     public void apagar(String nome) {
         if (nome == null || !NOME_VALIDO.matcher(nome).matches()) return;
+        if (imagens.apagarPorNome(nome) != 0) return;
+
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                apagarArquivo(nome);
+            }
+        });
+    }
+
+    private void apagarArquivo(String nome) {
         try {
             Files.deleteIfExists(pasta.resolve(nome).normalize());
         } catch(IOException e) {

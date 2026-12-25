@@ -7,6 +7,7 @@ import com.Arth.firstProjectCadastro.business.TokenService;
 import com.Arth.firstProjectCadastro.business.UsuarioService;
 import com.Arth.firstProjectCadastro.infrastructure.DTOs.AtualizarUsuarioDTO;
 import com.Arth.firstProjectCadastro.infrastructure.entitys.User;
+import com.Arth.firstProjectCadastro.infrastructure.repositorys.ImagemFundoRepository;
 import com.Arth.firstProjectCadastro.infrastructure.repositorys.SenhasRepository;
 import com.Arth.firstProjectCadastro.infrastructure.repositorys.UsuarioRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -27,6 +28,9 @@ import org.springframework.web.server.ResponseStatusException;
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -35,8 +39,11 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -66,6 +73,7 @@ class FirstProjectCadastroApplicationTests {
     @Autowired private LogService logs;
     @Autowired private TokenService tokens;
     @Autowired private ImageService images;
+    @Autowired private ImagemFundoRepository imagens;
     @Autowired private PlatformTransactionManager transactionManager;
     @Autowired private WebApplicationContext context;
     @MockitoBean private EmailService emails;
@@ -195,11 +203,65 @@ class FirstProjectCadastroApplicationTests {
     }
 
     @Test
+    void imagemSalvaPodeSerCarregadaComUmaNovaSessao() throws Exception {
+        String email = "imagem-login@example.com";
+        User usuario = criarUsuario(email);
+        String token = tokens.gToken(usuario);
+        MockMultipartFile arquivo = imagemPng();
+
+        mvc.perform(multipart("/usuario/imagem").file(arquivo).servletPath("/usuario/imagem")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk());
+
+        String nome = repository.findByEmail(email).orElseThrow().getUrlImg();
+        byte[] conteudo = imagens.findById(nome).orElseThrow().getConteudo();
+        assertThat(conteudo).isNotEmpty();
+        assertThat(Path.of("target/test-uploads", nome)).doesNotExist();
+
+        User outraConta = criarUsuario("sem-imagem@example.com");
+        mvc.perform(get("/usuario/imagem").servletPath("/usuario/imagem")
+                        .header("Authorization", "Bearer " + tokens.gToken(outraConta)))
+                .andExpect(status().isNotFound());
+
+        String novaSessao = tokens.gToken(usuarios.login(email, SENHA));
+        mvc.perform(get("/usuario/imagem").servletPath("/usuario/imagem")
+                        .header("Authorization", "Bearer " + novaSessao))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType("image/png"))
+                .andExpect(content().bytes(conteudo));
+
+        mvc.perform(delete("/usuario/imagem").servletPath("/usuario/imagem")
+                        .header("Authorization", "Bearer " + novaSessao))
+                .andExpect(status().isNoContent());
+        assertThat(imagens.findById(nome)).isEmpty();
+        mvc.perform(get("/usuario/imagem").servletPath("/usuario/imagem")
+                        .header("Authorization", "Bearer " + novaSessao))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void imagemAntigaEmDiscoPermaneceDisponivelAteSerSubstituida() throws Exception {
+        User usuario = criarUsuario("imagem-legada@example.com");
+        String nome = UUID.randomUUID() + ".png";
+        Path pasta = Files.createDirectories(Path.of("target/test-uploads"));
+        Path arquivoAntigo = pasta.resolve(nome);
+        MockMultipartFile arquivo = imagemPng();
+        Files.write(arquivoAntigo, arquivo.getBytes());
+        usuario.setUrlImg(nome);
+        repository.saveAndFlush(usuario);
+
+        assertThat(images.carregar(nome).getContentAsByteArray()).isEqualTo(arquivo.getBytes());
+        usuarios.salvarImagem(usuario, arquivo);
+
+        assertThat(arquivoAntigo).doesNotExist();
+        String novoNome = repository.findByEmail(usuario.getEmail()).orElseThrow().getUrlImg();
+        assertThat(imagens.findById(novoNome)).isPresent();
+    }
+
+    @Test
     void imagemAntigaSobreviveAoRollback() throws Exception {
         User usuario = criarUsuario("imagem@example.com");
-        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-        ImageIO.write(new BufferedImage(8, 8, BufferedImage.TYPE_INT_RGB), "png", bytes);
-        MockMultipartFile arquivo = new MockMultipartFile("file", "teste.png", "image/png", bytes.toByteArray());
+        MockMultipartFile arquivo = imagemPng();
         usuarios.salvarImagem(usuario, arquivo);
         String imagemAntiga = repository.findByEmail(usuario.getEmail()).orElseThrow().getUrlImg();
 
@@ -219,6 +281,12 @@ class FirstProjectCadastroApplicationTests {
         assertThatThrownBy(() -> images.carregar(imagemNova)).isInstanceOf(ResponseStatusException.class);
         usuarios.deletarImagem(usuario);
         assertThatThrownBy(() -> images.carregar(imagemAntiga)).isInstanceOf(ResponseStatusException.class);
+    }
+
+    private MockMultipartFile imagemPng() throws java.io.IOException {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        ImageIO.write(new BufferedImage(8, 8, BufferedImage.TYPE_INT_RGB), "png", bytes);
+        return new MockMultipartFile("file", "teste.png", "image/png", bytes.toByteArray());
     }
 
     private User criarUsuario(String email) {

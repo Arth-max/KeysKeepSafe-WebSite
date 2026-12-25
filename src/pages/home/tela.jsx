@@ -18,10 +18,12 @@ import Msg from '../../components/Msg.jsx'
 import PasswordInput from '../../components/Password/Password.jsx'
 import Modal from '../../components/Modal/Modal.jsx'
 
-//Função para carregar a imagem de fundo 
-async function loadBackground() {
-    const resp = await API.get('/usuario/imagem', { responseType: 'blob'})
-    return URL.createObjectURL(resp.data)
+async function loadBackground(signal) {
+    const { data } = await API.get('/usuario/imagem', { responseType: 'blob', signal })
+    if (!(data instanceof Blob) || !data.size || !['image/png', 'image/jpeg'].includes(data.type)) {
+        throw new Error('Resposta de imagem inválida')
+    }
+    return data
 }
 
 function cofreAindaValido(cofre) {
@@ -51,6 +53,9 @@ function Tela() {
     const [nome, setNome] = useState(inicialUser.nome ?? '')
     const [email, setEmail] = useState(inicialUser.email ?? '')
     const [backgroundImg, setBackgroundImg] = useState('')
+    const [temImagemSalva, setTemImagemSalva] = useState(false)
+    const [msgImg, setMsgImg] = useState(null)
+    const requisicaoImagem = useRef(null)
     const { temaClaro, alternar } = useTheme()
 
     //Estados da tela (cards, botões, inputs, senhas, etc)
@@ -207,55 +212,76 @@ function Tela() {
     //Função para enviar o arquivo da imagem de fundo(API)
     async function sendImage(e) {
         const input = e.target
-        const file = e.target.files[0]
-        if (!file || uploading) return
+        const file = input.files[0]
+        if (!file || requisicaoImagem.current) return
 
         if (!['image/png', 'image/jpeg'].includes(file.type)) {
-            setMsg('msgImg', 'Use uma imagem PNG ou JPG', 'erro')
+            setMsgImg({ texto: 'Use uma imagem PNG ou JPG', tipo: 'erro' })
             input.value = ''
             return
         }
 
-         if (file.size > MAX) {
-            setMsg('msgImg', 'A imagem deve ter no máximo 2MB', 'erro')
+        if (!file.size || file.size > MAX) {
+            setMsgImg({ texto: 'Escolha uma imagem de até 2 MB', tipo: 'erro' })
             input.value = ''
             return
         }
 
         const form = new FormData()
         form.append('file', file)
+        const requisicao = new AbortController()
+        requisicaoImagem.current = requisicao
+        const { signal } = requisicao
         setUploading(true)
+        setMsgImg({ texto: 'Enviando imagem...', tipo: 'info' })
 
         try {
-            await API.post('/usuario/imagem', form)
-            setMsg('msgImg', 'Imagem enviada. Aguardando atualização', 'sucesso')
+            await API.post('/usuario/imagem', form, { signal })
+            if (signal.aborted) return
+            setTemImagemSalva(true)
 
             try {
-                setBackgroundImg(await loadBackground())
-                e.target.value = ''
+                const imagem = await loadBackground(signal)
+                if (signal.aborted) return
+                setBackgroundImg(URL.createObjectURL(imagem))
+                setMsgImg({ texto: 'Imagem de fundo atualizada com sucesso', tipo: 'sucesso' })
             } catch {
-                setMsg('msgImg', 'Imagem adicionada. Porém não foi possível visualiza-la no momento', 'erro')
+                if (signal.aborted) return
+                setBackgroundImg('')
+                setMsgImg({ texto: 'Imagem salva. Recarregue a página para visualizar.', tipo: 'erro' })
             }
         } catch (error) {
-            setMsg('msgImg', mensagemErro(error, 'Não foi possível enviar a imagem'), 'erro')
+            if (!signal.aborted) {
+                setMsgImg({ texto: mensagemErro(error, 'Não foi possível enviar a imagem'), tipo: 'erro' })
+            }
         } finally {
+            requisicaoImagem.current = null
             input.value = ''
-            setUploading(false)
+            if (!signal.aborted) setUploading(false)
         }
     }
 
-    //Função para remover a imagem de fundo(API)
     async function removeImg() {
-        if (uploading) return
+        if (requisicaoImagem.current) return
+        const requisicao = new AbortController()
+        requisicaoImagem.current = requisicao
+        const { signal } = requisicao
         setUploading(true)
+        setMsgImg({ texto: 'Removendo imagem...', tipo: 'info' })
+
         try {
-            await API.delete(`/usuario/imagem`)
+            await API.delete('/usuario/imagem', { signal })
+            if (signal.aborted) return
             setBackgroundImg('')
-            setMsg('msgImg', 'Imagem de fundo removida com sucesso', 'sucesso')
+            setTemImagemSalva(false)
+            setMsgImg({ texto: 'Imagem de fundo removida com sucesso', tipo: 'sucesso' })
         } catch (error) {
-            setMsg('msgImg', mensagemErro(error, 'Erro ao remover imagem de fundo, tente novamente'), 'erro')
+            if (!signal.aborted) {
+                setMsgImg({ texto: mensagemErro(error, 'Erro ao remover imagem de fundo, tente novamente'), tipo: 'erro' })
+            }
         } finally {
-            setUploading(false)
+            requisicaoImagem.current = null
+            if (!signal.aborted) setUploading(false)
         }
     }
 
@@ -503,52 +529,59 @@ function Tela() {
         }
     }
 
-    //mantém os dados atualizados mesmo após sofrer efeitos por navegador
     useEffect(() => {
-        let ativo = true
-
-        const token = sessionStorage.getItem('token')
-        if (!token) {
+        if (!sessionStorage.getItem('token')) {
             navigate('/login', { replace: true })
             return
         }
+
+        const requisicao = new AbortController()
+        const { signal } = requisicao
 
         async function loadUser() {
             setCarregandoUsuario(true)
             setErroUsuario('')
             try {
-                const response = await API.get(`/usuario`)
-                if (!ativo) return
+                const { data } = await API.get('/usuario', { signal })
+                if (signal.aborted) return
 
-                setUsuario(response.data)
-                setNome(response.data.nome ?? '')
-                setEmail(response.data.email ?? '')
+                setUsuario(data)
+                setNome(data.nome ?? '')
+                setEmail(data.email ?? '')
+                setTemImagemSalva(Boolean(data.urlImg))
 
-                if (response.data.urlImg) {
-                    try {
-                        const url = await loadBackground()
-                        if (!ativo) {
-                            URL.revokeObjectURL(url)
-                            return
-                        }
-                        setBackgroundImg(url)
-                    } catch {
-                        // A indisponibilidade da imagem não impede o uso da conta.
+                try {
+                    const imagem = await loadBackground(signal)
+                    if (signal.aborted) return
+                    setBackgroundImg(URL.createObjectURL(imagem))
+                    setTemImagemSalva(true)
+                    setMsgImg(null)
+                } catch (error) {
+                    if (signal.aborted) return
+                    setBackgroundImg('')
+                    if (error.response?.status !== 404 || data.urlImg) {
+                        const texto = error.response?.status === 404
+                            ? 'A imagem salva está indisponível. Escolha uma nova imagem.'
+                            : 'Não foi possível carregar a imagem de fundo. Recarregue a página para tentar novamente.'
+                        setMsgImg({ texto, tipo: 'erro' })
+                    } else {
+                        setMsgImg(null)
                     }
                 }
-        } catch (error) {
-            if (ativo) {
-                setErroUsuario(mensagemErro(error, 'Não foi possível carregar os dados da conta'))
+            } catch (error) {
+                if (!signal.aborted) {
+                    setErroUsuario(mensagemErro(error, 'Não foi possível carregar os dados da conta'))
+                }
+            } finally {
+                if (!signal.aborted) setCarregandoUsuario(false)
             }
-        } finally {
-            if (ativo) setCarregandoUsuario(false)
         }
-    }
+
         void loadUser()
-        return () => {
-            ativo = false
-        }
+        return () => requisicao.abort()
     }, [navigate, tentativaUsuario])
+
+    useEffect(() => () => requisicaoImagem.current?.abort(), [])
 
     useEffect(() => { return () => { if (backgroundImg) URL.revokeObjectURL(backgroundImg) }}, [backgroundImg])
     useEffect(() => () => clearTimeout(tokenCofre.current.timer), [])
@@ -582,8 +615,8 @@ function Tela() {
                     <h2>Mudar Imagem de fundo</h2>
                     <label htmlFor="File" className="btn-file"> {uploading ? "Carregando..." : "Escolher arquivo"} </label>
                     <input id="File" type="file" accept="image/png, image/jpeg" onChange={sendImage} disabled={uploading} className="input-file"/>
-                    {backgroundImg && <button id="DelImg" className="delImgButton" onClick={removeImg} disabled={uploading}> Remover Imagem </button>}
-                    <p id="msgImg" role="status"></p>
+                    {temImagemSalva && <button id="DelImg" className="delImgButton" onClick={removeImg} disabled={uploading}> Remover Imagem </button>}
+                    <Msg msg={msgImg} />
                 </div>
             </header>
 

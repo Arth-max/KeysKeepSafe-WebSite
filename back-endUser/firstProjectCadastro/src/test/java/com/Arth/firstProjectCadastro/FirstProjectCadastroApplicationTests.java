@@ -30,6 +30,7 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -217,6 +218,14 @@ class FirstProjectCadastroApplicationTests {
         byte[] conteudo = imagens.findById(nome).orElseThrow().getConteudo();
         assertThat(conteudo).isNotEmpty();
         assertThat(Path.of("target/test-uploads", nome)).doesNotExist();
+
+        var arquivoTruncado = new MockMultipartFile("file", "truncado.png", "image/png",
+                Arrays.copyOf(arquivo.getBytes(), 12));
+        mvc.perform(multipart("/usuario/imagem").file(arquivoTruncado).servletPath("/usuario/imagem")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.erro").isString());
+        assertThat(repository.findByEmail(email).orElseThrow().getUrlImg()).isEqualTo(nome);
 
         User outraConta = criarUsuario("sem-imagem@example.com");
         mvc.perform(get("/usuario/imagem").servletPath("/usuario/imagem")

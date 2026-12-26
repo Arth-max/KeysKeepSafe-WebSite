@@ -20,6 +20,8 @@ import org.springframework.web.server.ResponseStatusException;
 import javax.imageio.ImageIO;
 import javax.imageio.ImageReader;
 import javax.imageio.stream.ImageInputStream;
+import javax.imageio.stream.MemoryCacheImageInputStream;
+import javax.imageio.stream.MemoryCacheImageOutputStream;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -54,11 +56,7 @@ public class ImageService {
         }
 
         try (InputStream arquivo = file.getInputStream();
-             ImageInputStream in = ImageIO.createImageInputStream(arquivo)) {
-            if (in == null) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Não foi possível ler o arquivo");
-            }
-
+             ImageInputStream in = new MemoryCacheImageInputStream(arquivo)) {
             Iterator<ImageReader> readers = ImageIO.getImageReaders(in);
             if (!readers.hasNext()) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Arquivo não é uma imagem");
@@ -67,23 +65,21 @@ public class ImageService {
             try {
                 reader.setInput(in);
 
-                int largura = reader.getWidth(0);
-                int altura = reader.getHeight(0);
-
                 String formato = reader.getFormatName().toLowerCase(Locale.ROOT);
 
                 if (!formato.equals("png") && !formato.equals("jpeg")) {
                     throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Use imagens PNG ou JPG");
                 }
-                if (largura <= 0 || altura <= 0) {
-                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Dimensões de imagem inválidas");
-                }
-                if (largura > MAX_LADO || altura > MAX_LADO || (long) largura * altura > MAX_PIXELS) {
-                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Imagem muito grande");
-                }
-
                 BufferedImage img;
                 try {
+                    int largura = reader.getWidth(0);
+                    int altura = reader.getHeight(0);
+                    if (largura <= 0 || altura <= 0) {
+                        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Dimensões de imagem inválidas");
+                    }
+                    if (largura > MAX_LADO || altura > MAX_LADO || (long) largura * altura > MAX_PIXELS) {
+                        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Imagem muito grande");
+                    }
                     img = reader.read(0);
                 } catch (IOException e) {
                     throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Não foi possível ler a imagem");
@@ -92,8 +88,10 @@ public class ImageService {
                 String nome = UUID.randomUUID() + "." + ext;
 
                 var conteudo = new ByteArrayOutputStream();
-                if (!ImageIO.write(img, ext, conteudo)) {
-                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Formato não suportado");
+                try (var saida = new MemoryCacheImageOutputStream(conteudo)) {
+                    if (!ImageIO.write(img, ext, saida)) {
+                        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Formato não suportado");
+                    }
                 }
                 imagens.save(new ImagemFundo(nome, conteudo.toByteArray()));
                 return nome;

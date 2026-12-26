@@ -18,7 +18,7 @@ public class ImagemFundo {
     private String nome;
 
     @Lob
-    @Column(nullable = false)
+    @Column(nullable = false, columnDefinition = "LONGBLOB")
     private byte[] conteudo;
 
     public ImagemFundo(String nome, byte[] conteudo) {

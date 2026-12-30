@@ -96,11 +96,12 @@ function Tela() {
         if (!loading) acao()
     }
 
-    //validação do token do cofre (para manter a confirmação da senha do usuário ativa por 5 minutos)
+    //Validação do token do cofre (para manter a confirmação da senha do usuário ativa por 5 minutos)
     function cofreValido() {
         return cofreAindaValido(tokenCofre.current)
     }
 
+    //Função para invalidar o token do cofre
     function invalidarCofre() {
         clearTimeout(tokenCofre.current.timer)
         tokenCofre.current = { token: null, expira: 0, timer: null}
@@ -111,7 +112,7 @@ function Tela() {
         return { headers: { 'X-Cofre-Token': tokenCofre.current.token } }
     }
 
-    //função para fechar o cofre (limpar o token e expiração)
+    //Função para fechar o cofre (limpar o token e expiração)
     function fecharCofre() {
         invalidarCofre()
         setPass([])

@@ -1,82 +1,120 @@
-//importações de imagens, arquivos e funções
-import { useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import Logo from '../../assets/senha.png'
+import Gerador from '../../assets/copiar-e-colar.png'
+import Cofre from '../../assets/password.png'
+import Historico from '../../assets/relogio.png'
 import Footer from '../../components/Footer/Footer.jsx'
 import './Apresentation.css'
 
-//Recursos do site
 const RECURSOS = [
-    { icone: '🔑', rotulo: 'Gerador de Senhas', descricao: 'Crie senhas fortes e seguras à sua maneira com facilidade.' },
-    { icone: '🔒', rotulo: 'Cofre de Senhas', descricao: 'Armazene suas senhas com segurança, identificando-as facilmente com uma descrição.' },
-    { icone: '⏱️', rotulo: 'Historico de ações', descricao: 'Suas ações são salvas e podem ser consultadas em qualquer momento por você (informações privadas não inclusas).' }
+    {
+        icone: Gerador,
+        titulo: 'Gerador de senhas',
+        descricao: 'Escolha o tamanho e os tipos de caracteres para gerar uma senha.'
+    },
+    {
+        icone: Cofre,
+        titulo: 'Cofre de senhas',
+        descricao: 'Salve cada senha com uma descrição e confirme sua senha de acesso para abrir o cofre.'
+    },
+    {
+        icone: Historico,
+        titulo: 'Histórico de atividades',
+        descricao: 'Consulte tentativas de login e alterações feitas na sua conta.'
+    }
 ]
 
-//Passo a passo do usuário
+const EXEMPLOS_DE_SENHAS = ['E-mail pessoal', 'Conta do trabalho', 'Wi-Fi de casa']
+
 const PASSOS = [
-    'Crie sua conta com poucos segundos.',
-    'Crie, Gere ou salve uma senha que você já usa ',
-    'Acesse suas senhas sempre que você precisar, sem preocupações.'
+    {
+        titulo: 'Crie sua conta',
+        descricao: 'Cadastre-se com seu nome, e-mail e senha de acesso.'
+    },
+    {
+        titulo: 'Salve sua primeira senha',
+        descricao: 'Gere uma nova senha ou adicione uma que você já usa com uma descrição.'
+    },
+    {
+        titulo: 'Acesse seu cofre',
+        descricao: 'Confirme a senha da sua conta para consultar as senhas salvas.'
+    }
 ]
 
 function Apresentation() {
-    const navigate = useNavigate()
-
     return (
         <div className="apresentation">
-            {/* Cabecalho da apresentação */}
             <header className="apresentation-header">
-                <div className="apresentation-logo">
-                    <img src={Logo} alt="" />
-                    <span>KeysKeepSafe</span>
+                <div className="apresentation-container apresentation-header-content">
+                    <div className="apresentation-logo">
+                        <img src={Logo} alt="" width="42" height="42" />
+                        <span>KeysKeepSafe</span>
+                    </div>
+                    <nav aria-label="Acesso à conta">
+                        <Link className="ap-link ap-link-outline" to="/login">Entrar</Link>
+                    </nav>
                 </div>
-
-                <nav className="apresentation-nav">
-                    <button type="button" className="ap-btn sec" onClick={() => navigate('/login')}>Entrar</button>
-                    <button type="button" className="ap-btn pri" onClick={() => navigate('/login', { state: { tela: 'cadastro'}})}>Cadastrar</button>
-                </nav>
             </header>
 
-            <main>
-                {/* Seção principal da apresentação */}
-                <section className="apresentation-hero">
-                    <h1>Suas senhas, na palma da mão, com segurança, em um lugar só</h1>
-                    <p> Gere, guarde e consulte suas senhas com facilidade com KeysKeepSafe</p>
-                    <button type="button"
-                        onClick={() => navigate('/login', { state: { tela: 'cadastro' } })}>
-                        Começar agora
-                    </button>
+            <main className="apresentation-container">
+                <section className="apresentation-hero" aria-labelledby="ap-hero-title">
+                    <div className="ap-hero-copy">
+                        <h1 id="ap-hero-title">Suas senhas <span>em um só cofre.</span></h1>
+                        <p>Gere novas senhas, organize as que você já usa e acompanhe as atividades da sua conta.</p>
+                        <div className="ap-hero-actions">
+                            <Link className="ap-link ap-link-primary" to="/login" state={{ tela: 'cadastro' }}>
+                                Criar conta <span aria-hidden="true">→</span>
+                            </Link>
+                            <a className="ap-link ap-link-secondary" href="#recursos">Ver recursos</a>
+                        </div>
+                    </div>
+
+                    <div className="ap-vault-stage">
+                        <figure className="ap-vault">
+                            <figcaption className="ap-vault-caption">
+                                <span className="ap-icon"><img src={Cofre} alt="" /></span>
+                                Prévia do cofre
+                            </figcaption>
+                            <ul className="ap-vault-list">
+                                {EXEMPLOS_DE_SENHAS.map((descricao) => (
+                                    <li key={descricao}>
+                                        <span>{descricao}</span>
+                                        <span className="ap-vault-masked" aria-hidden="true">••••••••</span>
+                                    </li>
+                                ))}
+                            </ul>
+                        </figure>
+                    </div>
                 </section>
 
-                <section className="apresentation-recursos" aria-labelledby="t-recursos">
-                    <h2 id="t-recursos">O que você pode fazer no site?</h2>
+                <section className="apresentation-recursos" id="recursos" aria-labelledby="ap-recursos-title">
+                    <h2 id="ap-recursos-title">O que você pode fazer</h2>
                     <div className="ap-cards">
-                        {RECURSOS.map((r) => (
-                            <article key={r.rotulo} className="ap-titulo">
-                                <span className="ap-icone" aria-hidden="true">{r.icone}</span>
-                                <h3>{r.rotulo}</h3>
-                                <p>{r.descricao}</p>
+                        {RECURSOS.map(({ icone, titulo, descricao }) => (
+                            <article key={titulo} className="ap-card">
+                                <span className="ap-icon"><img src={icone} alt="" /></span>
+                                <div>
+                                    <h3>{titulo}</h3>
+                                    <p>{descricao}</p>
+                                </div>
                             </article>
                         ))}
                     </div>
                 </section>
 
-                <section className="apresentation-passos" aria-labelledby="t-passos">
-                    <h2 id="t-passos">Como funciona?</h2>
-                    <ol className="ap-passos">
-                        {PASSOS.map((p, i) => (
-                            <li key={i}><span className="ap-num">{i + 1}</span>{p}</li>
+                <section className="apresentation-passos" aria-labelledby="ap-passos-title">
+                    <h2 id="ap-passos-title">Como funciona</h2>
+                    <ol className="ap-steps">
+                        {PASSOS.map(({ titulo, descricao }) => (
+                            <li key={titulo}>
+                                <h3>{titulo}</h3>
+                                <p>{descricao}</p>
+                            </li>
                         ))}
                     </ol>
                 </section>
-
-                <section className="apresentation-passos ap-cta">
-                    <h2>Pronto para organizar suas senhas? Garantimos que não há melhor lugar (risos)</h2>
-                    <button type="button" className="ap-btnLC" onClick={() => navigate('/login')}>
-                        Entrar ou criar conta
-                    </button>
-                </section>
             </main>
-            <Footer/>
+            <Footer />
         </div>
     )
 }

@@ -72,7 +72,7 @@ public class LimitFilter extends OncePerRequestFilter {
             response.setHeader("Retry-After", String.valueOf(restanteSeg));
             response.setContentType("application/json;charset=UTF-8");
             response.getWriter().write(
-                    "{\"erro\":\"Muitas requisições. Tente novamente em " + restanteSeg + " segundos.\"}"
+                    "{\"erro\":\"Muitas requisições. Tente novamente em alguns segundos.\"}"
             );
             return;
         }

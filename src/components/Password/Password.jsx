@@ -5,14 +5,16 @@ import desverSenha from '../../assets/desverSenha.png'
 import copiar from '../../assets/copiar-e-colar.png'
 import './Password.css'
 
+//Função principal do componente
 export default function PasswordInput({ inputRef, autoHideMs, copiavel = false, iniciarVisivel = false, className='', ...props }) {
-  const [verSenha, setVerSenha] = useState(iniciarVisivel)
-  const [copiado, setCopiado] = useState(null)
-  const innerRef = useRef(null)
-  const timerCopia = useRef(null)
+  const [verSenha, setVerSenha] = useState(iniciarVisivel) //constante do estado inicial da senha (password, text)
+  const [copiado, setCopiado] = useState(null) //constante de cópia
+  const innerRef = useRef(null) //constante de referência
+  const timerCopia = useRef(null) //constante do timer de cópia (2s)
 
   useImperativeHandle(inputRef, () => innerRef.current, [])
 
+  //Função para copiar senha
   async function copiarSenha() {
     const valor = innerRef.current?.value
     if (!valor) return 
@@ -40,6 +42,7 @@ export default function PasswordInput({ inputRef, autoHideMs, copiavel = false, 
     <div className={`senhas ${copiavel ? 'copiavel' : ''} ${className}`}>
       <input {...props} ref={innerRef} type={verSenha ? 'text' : 'password'} aria-label={props['aria-label'] ?? props.placeholder} />
 
+      {/* Selo copiável */}
       {copiavel && (
         <button type="button" className="divSenhas copiar" onClick={copiarSenha}
                 aria-label="Copiar senha" title="Copiar senha"> 
@@ -47,6 +50,7 @@ export default function PasswordInput({ inputRef, autoHideMs, copiavel = false, 
         </button>
       )}
 
+      {/* Componente Geral */}
       <button type="button" className="divSenhas" onClick={() => setVerSenha(v => !v)}
               aria-label={verSenha ? 'Ocultar senha' : 'Mostrar senha'} aria-pressed={verSenha}>
         <img className="LCEImg" src={verSenha ? desverSenha : abrirSenha} alt="" />

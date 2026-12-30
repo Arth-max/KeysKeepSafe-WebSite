@@ -7,16 +7,17 @@ const pilha = []
 
 //Função para criar um modal
 export default function Modal({ titulo, onClose, className = '', fecharFora = true, children }) {
-    const id = useId()
-    const dialogRef = useRef(null)
-    const onCloseRef = useRef(onClose)
+   const id = useId() //Id do modal
+   const dialogRef = useRef(null) //Referência de dialogo
+   const onCloseRef = useRef(onClose) //Referência de estado (fechar ou não)
     
-    useEffect(() => { onCloseRef.current = onClose })
+   useEffect(() => { onCloseRef.current = onClose })
 
    useEffect(() => {
         const anterior = document.activeElement
         pilha.push(id)
 
+        //Pilha de modais (Ao abrir muitos modais, ao sair de um, aparecerá o anterior aberto, LIFO)
         const onKey = (e) => {
             if (pilha[pilha.length - 1] !== id) return
             if (e.key === 'Escape') {

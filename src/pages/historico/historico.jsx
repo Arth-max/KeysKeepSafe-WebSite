@@ -88,7 +88,7 @@ function Historico() {
         return [...map.entries()]
     }, [logs, categorias, apenasHoje])
 
-    //Contante de verificação se tem algum filtro
+    //Contante de verificação de filtro
     const temFiltro = categorias !== 'ALL' || apenasHoje
 
     return (

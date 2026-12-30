@@ -1,5 +1,3 @@
-Codex, all have been worked well, but I found one issue when adding an image. 
-The image is loeaded on the background, but the message on the div 'backgroundConfig' stills saying 'Imagem enviada. Aguardando atualização'.
-When I logout the website and log in again, the image don't load. 
-
-Check for any issues with loading or saving images
+Codex, read the current code on folder firstProjectCadastro/src/infraestructure/security/LimitFilter
+Analyze and evaluate whether the current rate limit is appropriate
+If not, tell me a better option

@@ -1,6 +1,5 @@
 //importações de imagens, arquivos e funções
 import './Login.css'
-import Logo from '../../assets/senha.png'
 import { useState, useRef } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import API, { validarSenha, setMsg, clearMsg, mensagemErro } from '../../hooks/user.js'

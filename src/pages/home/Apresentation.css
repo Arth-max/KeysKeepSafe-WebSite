@@ -48,7 +48,7 @@
 .apresentation-logo {
     display: flex;
     align-items: center;
-    gap: 4px;
+    gap: 8px;
     font-size: clamp(15px, 2.4vw, 18px);
     font-weight: 700;
 }
@@ -57,6 +57,7 @@
     flex: none;
     width: 42px;
     height: 42px;
+    border-radius: 10px;
     object-fit: contain;
 }
 

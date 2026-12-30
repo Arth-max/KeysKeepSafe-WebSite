@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import Logo from '../../assets/senha.png'
+import Logo from '../../assets/keyskeepsafe-logo.png'
 import Gerador from '../../assets/copiar-e-colar.png'
 import Cofre from '../../assets/password.png'
 import Historico from '../../assets/relogio.png'
